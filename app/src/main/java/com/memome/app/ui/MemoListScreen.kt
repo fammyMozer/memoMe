@@ -73,6 +73,7 @@ fun MemoListScreen(
     onOpen: (Memo) -> Unit,
     onNew: (String) -> Unit,
     onToggleItem: (Memo, String) -> Unit,
+    onOpenSettings: () -> Unit,
     onSignOut: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -88,6 +89,13 @@ fun MemoListScreen(
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(text = { Text(email) }, onClick = {}, enabled = false)
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.settings)) },
+                                onClick = {
+                                    menuOpen = false
+                                    onOpenSettings()
+                                },
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.sign_out)) },
                                 onClick = {
@@ -195,7 +203,9 @@ private fun MemoCard(memo: Memo, onClick: () -> Unit, onToggleItem: (String) -> 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Notifications, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(formatDateTime(reminder), style = MaterialTheme.typography.labelMedium)
+                    val rule = memo.repeat
+                    val label = if (rule != null) formatDateTime(reminder) + "  ·  " + repeatSummary(rule) else formatDateTime(reminder)
+                    Text(label, style = MaterialTheme.typography.labelMedium)
                 }
             }
         }

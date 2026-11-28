@@ -18,6 +18,7 @@ data class Memo(
     val text: String = "",
     val items: List<ChecklistItem> = emptyList(),
     val reminderAt: Long? = null,
+    val repeat: RepeatRule? = null,
     val snoozeMinutes: Int = DEFAULT_SNOOZE,
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
@@ -45,6 +46,7 @@ data class Memo(
         map["text"] = text
         map["items"] = items.map { mapOf("id" to it.id, "text" to it.text, "done" to it.done) }
         map["reminderAt"] = reminderAt
+        map["repeat"] = repeat?.toMap()
         map["snoozeMinutes"] = snoozeMinutes
         map["createdAt"] = createdAt
         map["updatedAt"] = updatedAt
@@ -80,6 +82,7 @@ data class Memo(
                 text = doc.getString("text") ?: "",
                 items = items,
                 reminderAt = doc.getLong("reminderAt"),
+                repeat = RepeatRule.fromMap(doc.get("repeat") as? Map<*, *>),
                 snoozeMinutes = (doc.getLong("snoozeMinutes") ?: DEFAULT_SNOOZE.toLong()).toInt(),
                 createdAt = doc.getLong("createdAt") ?: 0L,
                 updatedAt = doc.getLong("updatedAt") ?: 0L,

@@ -1,53 +1,59 @@
 package com.memome.app.ui
 
 import android.app.DatePickerDialog
-import android.app.TimePickerDialog
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.memome.app.R
+import com.memome.app.model.RepeatRule
 import java.text.DateFormat
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.format.TextStyle
 import java.util.Calendar
 import java.util.Date
+import java.util.Locale
 
-/** Asks for a date, then a time, and returns the chosen moment in milliseconds. */
-fun pickDateTime(context: Context, initial: Long, onPicked: (Long) -> Unit) {
-    val start = Calendar.getInstance()
-    start.timeInMillis = initial
+/** Days of the week in Israeli order, Sunday first. */
+val WEEK_ORDER: List<DayOfWeek> = listOf(
+    DayOfWeek.SUNDAY,
+    DayOfWeek.MONDAY,
+    DayOfWeek.TUESDAY,
+    DayOfWeek.WEDNESDAY,
+    DayOfWeek.THURSDAY,
+    DayOfWeek.FRIDAY,
+    DayOfWeek.SATURDAY,
+)
+
+/** Shows the calendar and returns the chosen date. */
+fun pickDate(context: Context, initial: LocalDate, onPicked: (LocalDate) -> Unit) {
     DatePickerDialog(
         context,
-        { _, year, month, day ->
-            TimePickerDialog(
-                context,
-                { _, hour, minute ->
-                    val c = Calendar.getInstance()
-                    c.set(year, month, day, hour, minute, 0)
-                    c.set(Calendar.MILLISECOND, 0)
-                    onPicked(c.timeInMillis)
-                },
-                start.get(Calendar.HOUR_OF_DAY),
-                start.get(Calendar.MINUTE),
-                android.text.format.DateFormat.is24HourFormat(context),
-            ).show()
-        },
-        start.get(Calendar.YEAR),
-        start.get(Calendar.MONTH),
-        start.get(Calendar.DAY_OF_MONTH),
+        { _, year, month, day -> onPicked(LocalDate.of(year, month + 1, day)) },
+        initial.year,
+        initial.monthValue - 1,
+        initial.dayOfMonth,
     ).show()
 }
 
-/** Next round hour, used as the suggested reminder time. */
-fun defaultReminderTime(): Long {
+/** Suggested time for a new reminder: today at the default time, or tomorrow if it already passed. */
+fun defaultReminderTime(hour: Int, minute: Int): Long {
     val c = Calendar.getInstance()
-    c.add(Calendar.HOUR_OF_DAY, 1)
-    c.set(Calendar.MINUTE, 0)
+    c.set(Calendar.HOUR_OF_DAY, hour)
+    c.set(Calendar.MINUTE, minute)
     c.set(Calendar.SECOND, 0)
     c.set(Calendar.MILLISECOND, 0)
+    if (c.timeInMillis <= System.currentTimeMillis() + 60_000L) c.add(Calendar.DAY_OF_YEAR, 1)
     return c.timeInMillis
 }
 
 fun formatDateTime(millis: Long): String =
     DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(millis))
+
+fun twoDigits(n: Int): String = String.format(Locale.US, "%02d", n)
+
+fun dayName(day: DayOfWeek, short: Boolean): String =
+    day.getDisplayName(if (short) TextStyle.NARROW else TextStyle.SHORT, Locale.getDefault())
 
 @Composable
 fun durationLabel(minutes: Int): String =
@@ -56,3 +62,26 @@ fun durationLabel(minutes: Int): String =
     } else {
         stringResource(R.string.minutes_fmt, minutes)
     }
+
+/** Human text for a repeat rule, for example "Every 2 weeks · Sun, Thu". */
+@Composable
+fun repeatSummary(rule: RepeatRule): String {
+    val n = rule.interval
+    val base = when (rule.freq) {
+        RepeatRule.DAILY ->
+            if (n == 1) stringResource(R.string.repeat_daily) else stringResource(R.string.every_n_days, n)
+        RepeatRule.WEEKLY ->
+            if (n == 1) stringResource(R.string.repeat_weekly) else stringResource(R.string.every_n_weeks, n)
+        RepeatRule.MONTHLY ->
+            if (n == 1) stringResource(R.string.repeat_monthly) else stringResource(R.string.every_n_months, n)
+        RepeatRule.YEARLY ->
+            if (n == 1) stringResource(R.string.repeat_yearly) else stringResource(R.string.every_n_years, n)
+        else -> ""
+    }
+    if (rule.freq == RepeatRule.WEEKLY) {
+        val wanted = rule.weekDays()
+        val names = WEEK_ORDER.filter { it.value in wanted }.joinToString(", ") { dayName(it, short = false) }
+        return "$base · $names"
+    }
+    return base
+}

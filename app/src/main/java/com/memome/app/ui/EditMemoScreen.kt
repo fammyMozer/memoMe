@@ -3,6 +3,7 @@
 package com.memome.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -61,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import com.memome.app.R
 import com.memome.app.model.ChecklistItem
 import com.memome.app.model.Memo
+import com.memome.app.model.UserSettings
 
 private val SNOOZE_CHOICES = listOf(5, 10, 15, 30, 60)
 
@@ -76,6 +78,7 @@ private fun plainFieldColors(): TextFieldColors = TextFieldDefaults.colors(
 @Composable
 fun EditMemoScreen(
     initial: Memo,
+    settings: UserSettings,
     onClose: (Memo?) -> Unit,
     onDelete: (Memo) -> Unit,
 ) {
@@ -84,6 +87,8 @@ fun EditMemoScreen(
     var text by remember { mutableStateOf(initial.text) }
     val items = remember { mutableStateListOf<ChecklistItem>().apply { addAll(initial.items) } }
     var reminderAt by remember { mutableStateOf(initial.reminderAt) }
+    var repeat by remember { mutableStateOf(initial.repeat) }
+    var reminderDialog by remember { mutableStateOf(false) }
     var snooze by remember { mutableStateOf(initial.snoozeMinutes) }
     var focusId by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -105,12 +110,14 @@ fun EditMemoScreen(
             text = text,
             items = items.filter { it.text.isNotBlank() },
             reminderAt = reminderAt,
+            repeat = if (reminderAt == null) null else repeat,
             snoozeMinutes = snooze,
         )
         val unchanged = result.title == initial.title &&
             result.text == initial.text &&
             result.items == initial.items &&
             result.reminderAt == initial.reminderAt &&
+            result.repeat == initial.repeat &&
             result.snoozeMinutes == initial.snoozeMinutes
         if (unchanged || (result.id.isBlank() && result.isBlank())) {
             onClose(null)
@@ -248,20 +255,29 @@ fun EditMemoScreen(
                 Spacer(Modifier.width(8.dp))
                 val current = reminderAt
                 if (current == null) {
-                    TextButton(onClick = { pickDateTime(ctx, defaultReminderTime()) { reminderAt = it } }) {
+                    TextButton(onClick = { reminderDialog = true }) {
                         Text(stringResource(R.string.add_reminder))
                     }
                 } else {
-                    TextButton(onClick = { pickDateTime(ctx, current) { reminderAt = it } }) {
-                        Text(formatDateTime(current))
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { reminderDialog = true }
+                            .padding(vertical = 8.dp),
+                    ) {
+                        Text(formatDateTime(current), color = MaterialTheme.colorScheme.primary)
+                        val rule = repeat
+                        if (rule != null) {
+                            Text(repeatSummary(rule), style = MaterialTheme.typography.bodySmall)
+                        }
                     }
-                    IconButton(onClick = { reminderAt = null }) {
+                    IconButton(onClick = { reminderAt = null; repeat = null }) {
                         Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.remove_reminder))
                     }
                 }
             }
             val current = reminderAt
-            if (current != null && current < System.currentTimeMillis()) {
+            if (current != null && repeat == null && current < System.currentTimeMillis()) {
                 Text(
                     text = stringResource(R.string.reminder_past),
                     color = MaterialTheme.colorScheme.error,
@@ -295,6 +311,29 @@ fun EditMemoScreen(
             }
             Spacer(Modifier.height(32.dp))
         }
+    }
+
+    if (reminderDialog) {
+        ReminderDialog(
+            initialTime = reminderAt ?: defaultReminderTime(settings.defaultHour, settings.defaultMinute),
+            initialRepeat = repeat,
+            allowRepeat = true,
+            onDismiss = { reminderDialog = false },
+            onConfirm = { time, rule ->
+                reminderAt = time
+                repeat = rule
+                reminderDialog = false
+            },
+            onRemove = if (reminderAt != null) {
+                {
+                    reminderAt = null
+                    repeat = null
+                    reminderDialog = false
+                }
+            } else {
+                null
+            },
+        )
     }
 
     if (confirmDelete) {

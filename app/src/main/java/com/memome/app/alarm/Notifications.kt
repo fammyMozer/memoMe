@@ -41,10 +41,10 @@ object Notifications {
         nm.createNotificationChannel(channel)
     }
 
-    fun notificationId(memoId: String): Int = memoId.hashCode()
+    fun notificationId(key: String): Int = key.hashCode()
 
-    fun cancel(ctx: Context, memoId: String) {
-        ctx.getSystemService(NotificationManager::class.java).cancel(notificationId(memoId))
+    fun cancel(ctx: Context, key: String) {
+        ctx.getSystemService(NotificationManager::class.java).cancel(notificationId(key))
     }
 
     fun showAlarm(ctx: Context, entry: AlarmEntry) {
@@ -54,7 +54,7 @@ object Notifications {
         ) {
             return
         }
-        val nid = notificationId(entry.memoId)
+        val nid = notificationId(entry.key)
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
         val fullIntent = Intent(ctx, AlarmActivity::class.java)

@@ -45,6 +45,8 @@ fun AppRoot(vm: MemoViewModel) {
     val user by vm.user.collectAsState()
     val editing by vm.editing.collectAsState()
     val memos by vm.memos.collectAsState()
+    val settings by vm.settings.collectAsState()
+    val showSettings by vm.showSettings.collectAsState()
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -55,9 +57,17 @@ fun AppRoot(vm: MemoViewModel) {
     }
 
     val memo = editing
-    if (memo != null) {
+    if (showSettings) {
+        SettingsScreen(
+            email = currentUser.email ?: "",
+            settings = settings,
+            onSave = { vm.saveSettings(it) },
+            onBack = { vm.closeSettings() },
+        )
+    } else if (memo != null) {
         EditMemoScreen(
             initial = memo,
+            settings = settings,
             onClose = { result ->
                 if (result != null) vm.save(result)
                 vm.closeEditor()
@@ -74,6 +84,7 @@ fun AppRoot(vm: MemoViewModel) {
             onOpen = { vm.open(it) },
             onNew = { type -> vm.newMemo(type) },
             onToggleItem = { m, itemId -> vm.toggleItem(m, itemId) },
+            onOpenSettings = { vm.openSettings() },
             onSignOut = {
                 vm.onSigningOut()
                 scope.launch { AuthHelper.signOut(ctx) }

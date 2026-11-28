@@ -11,22 +11,31 @@ import com.memome.app.MainActivity
 import com.memome.app.model.Memo
 
 object AlarmScheduler {
+    const val EXTRA_KEY = "alarm_key"
     const val EXTRA_MEMO_ID = "memo_id"
+    const val TEST_ID = "memome-test"
+
+    fun activeKey(memoId: String): String = "$memoId#active"
 
     fun schedule(ctx: Context, entry: AlarmEntry) {
         AlarmStore.put(ctx, entry)
         setAlarm(ctx, entry)
     }
 
+    private fun cancelSlot(ctx: Context, key: String) {
+        AlarmStore.remove(ctx, key)
+        ctx.getSystemService(AlarmManager::class.java).cancel(firePendingIntent(ctx, key))
+        Notifications.cancel(ctx, key)
+    }
+
+    /** Removes everything this phone has for the memo (scheduled and ringing). */
     fun cancel(ctx: Context, memoId: String) {
-        AlarmStore.remove(ctx, memoId)
-        val am = ctx.getSystemService(AlarmManager::class.java)
-        am.cancel(firePendingIntent(ctx, memoId))
-        Notifications.cancel(ctx, memoId)
+        cancelSlot(ctx, memoId)
+        cancelSlot(ctx, activeKey(memoId))
     }
 
     fun cancelAll(ctx: Context) {
-        for (id in AlarmStore.all(ctx).keys) cancel(ctx, id)
+        for (key in AlarmStore.all(ctx).keys) cancelSlot(ctx, key)
     }
 
     /** After a reboot or app update the system forgets alarms, so set them again. */
@@ -37,20 +46,72 @@ object AlarmScheduler {
         }
     }
 
-    fun snooze(ctx: Context, memoId: String, at: Long) {
-        val entry = AlarmStore.get(ctx, memoId) ?: return
-        Notifications.cancel(ctx, memoId)
-        schedule(ctx, entry.copy(time = at))
+    /** Called when an alarm goes off. */
+    fun onFire(ctx: Context, key: String) {
+        val entry = AlarmStore.get(ctx, key) ?: return
+        val now = System.currentTimeMillis()
+        if (key == entry.memoId) {
+            // The scheduled slot rang: move it to the active slot and ring.
+            val active = entry.copy(key = activeKey(entry.memoId), time = now)
+            AlarmStore.put(ctx, active)
+            Notifications.showAlarm(ctx, active)
+
+            val next = entry.repeat?.nextAfter(maxOf(entry.sourceAt, now))
+            if (next != null) {
+                schedule(ctx, entry.copy(time = next, sourceAt = next))
+                setReminderInCloud(entry.memoId, next)
+            } else {
+                AlarmStore.remove(ctx, key)
+            }
+        } else {
+            // A snoozed reminder rang again.
+            Notifications.showAlarm(ctx, entry)
+        }
     }
 
-    /** The user finished the task: stop ringing and clear the reminder from the memo. */
+    /** Rings a sample reminder a few seconds from now, to check sound and permissions. */
+    fun scheduleTest(ctx: Context, title: String, body: String, snoozeMinutes: Int) {
+        schedule(
+            ctx,
+            AlarmEntry(
+                key = TEST_ID,
+                memoId = TEST_ID,
+                time = System.currentTimeMillis() + 10_000L,
+                sourceAt = 0L,
+                title = title,
+                body = body,
+                snoozeMinutes = snoozeMinutes,
+            ),
+        )
+    }
+
+    fun snooze(ctx: Context, memoId: String, at: Long) {
+        val active = AlarmStore.get(ctx, activeKey(memoId)) ?: return
+        Notifications.cancel(ctx, active.key)
+        schedule(ctx, active.copy(time = at))
+    }
+
+    /** The user finished the task. A one-time reminder is cleared; a repeating one keeps its next time. */
     fun done(ctx: Context, memoId: String) {
-        cancel(ctx, memoId)
+        val active = AlarmStore.get(ctx, activeKey(memoId))
+        cancelSlot(ctx, activeKey(memoId))
+        if (active != null && active.repeat == null && memoId != TEST_ID) {
+            cancelSlot(ctx, memoId)
+            try {
+                FirebaseFirestore.getInstance().collection("memos").document(memoId)
+                    .update("reminderAt", FieldValue.delete(), "updatedAt", System.currentTimeMillis())
+            } catch (e: Exception) {
+                // Not signed in or offline.
+            }
+        }
+    }
+
+    private fun setReminderInCloud(memoId: String, at: Long) {
         try {
             FirebaseFirestore.getInstance().collection("memos").document(memoId)
-                .update("reminderAt", FieldValue.delete(), "updatedAt", System.currentTimeMillis())
+                .update("reminderAt", at)
         } catch (e: Exception) {
-            // Not signed in or offline: nothing else to do.
+            // Not signed in or offline.
         }
     }
 
@@ -58,46 +119,70 @@ object AlarmScheduler {
     fun sync(ctx: Context, memos: List<Memo>) {
         val existing = AlarmStore.all(ctx)
         val now = System.currentTimeMillis()
-        val wanted = memos.filter { it.reminderAt != null }.associateBy { it.id }
+        val byId = memos.associateBy { it.id }
 
-        for (id in existing.keys) {
-            if (!wanted.containsKey(id)) cancel(ctx, id)
+        for ((key, entry) in existing) {
+            if (entry.memoId == TEST_ID) continue
+            val memo = byId[entry.memoId]
+            if (memo == null || memo.reminderAt == null) cancelSlot(ctx, key)
         }
 
-        for (memo in wanted.values) {
-            val at = memo.reminderAt ?: continue
-            val entry = existing[memo.id]
-            if (entry != null && entry.sourceAt == at) {
-                // Same reminder (maybe snoozed): keep its time, refresh the texts.
-                val updated = entry.copy(
+        for (memo in memos) {
+            var target = memo.reminderAt ?: continue
+            val rule = memo.repeat
+            if (rule != null && target <= now) {
+                // A repeating reminder whose time passed (phone was off, etc.): move on to the next one.
+                val next = rule.nextAfter(now) ?: continue
+                target = next
+                setReminderInCloud(memo.id, next)
+            }
+            val body = memo.reminderBody()
+
+            val scheduled = existing[memo.id]
+            if (scheduled != null && scheduled.sourceAt == target) {
+                val updated = scheduled.copy(
                     title = memo.title,
-                    body = memo.reminderBody(),
+                    body = body,
                     snoozeMinutes = memo.snoozeMinutes,
+                    repeat = rule,
                 )
-                if (updated != entry) AlarmStore.put(ctx, updated)
+                if (updated != scheduled) AlarmStore.put(ctx, updated)
                 if (updated.time > now) setAlarm(ctx, updated)
             } else {
-                if (entry != null) cancel(ctx, memo.id)
-                if (at > now) {
+                if (scheduled != null) cancelSlot(ctx, memo.id)
+                if (target > now) {
                     schedule(
                         ctx,
                         AlarmEntry(
+                            key = memo.id,
                             memoId = memo.id,
-                            time = at,
-                            sourceAt = at,
+                            time = target,
+                            sourceAt = target,
                             title = memo.title,
-                            body = memo.reminderBody(),
+                            body = body,
                             snoozeMinutes = memo.snoozeMinutes,
+                            repeat = rule,
                         ),
                     )
                 }
+            }
+
+            val active = existing[activeKey(memo.id)]
+            if (active != null) {
+                val updated = active.copy(
+                    title = memo.title,
+                    body = body,
+                    snoozeMinutes = memo.snoozeMinutes,
+                    repeat = rule,
+                )
+                if (updated != active) AlarmStore.put(ctx, updated)
             }
         }
     }
 
     private fun setAlarm(ctx: Context, entry: AlarmEntry) {
         val am = ctx.getSystemService(AlarmManager::class.java)
-        val operation = firePendingIntent(ctx, entry.memoId)
+        val operation = firePendingIntent(ctx, entry.key)
         var canExact = true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             canExact = am.canScheduleExactAlarms()
@@ -119,13 +204,13 @@ object AlarmScheduler {
         }
     }
 
-    private fun firePendingIntent(ctx: Context, memoId: String): PendingIntent {
+    private fun firePendingIntent(ctx: Context, key: String): PendingIntent {
         val intent = Intent(ctx, AlarmReceiver::class.java)
-            .setAction("com.memome.app.FIRE.$memoId")
-            .putExtra(EXTRA_MEMO_ID, memoId)
+            .setAction("com.memome.app.FIRE.$key")
+            .putExtra(EXTRA_KEY, key)
         return PendingIntent.getBroadcast(
             ctx,
-            memoId.hashCode(),
+            key.hashCode(),
             intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )

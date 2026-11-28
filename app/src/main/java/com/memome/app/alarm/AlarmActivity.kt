@@ -28,6 +28,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -36,7 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.memome.app.R
 import com.memome.app.ui.durationLabel
-import com.memome.app.ui.pickDateTime
+import com.memome.app.ui.ReminderDialog
 import com.memome.app.ui.theme.MemoTheme
 
 /** Full-screen "alarm clock" view that appears when a reminder rings. */
@@ -57,7 +61,7 @@ class AlarmActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val memoId = intent.getStringExtra(AlarmScheduler.EXTRA_MEMO_ID)
-        val entry = if (memoId != null) AlarmStore.get(this, memoId) else null
+        val entry = if (memoId != null) AlarmStore.get(this, AlarmScheduler.activeKey(memoId)) else null
         if (memoId == null || entry == null) {
             finish()
             return
@@ -83,7 +87,7 @@ class AlarmActivity : ComponentActivity() {
 
 @Composable
 private fun AlarmScreen(entry: AlarmEntry, onDone: () -> Unit, onSnooze: (Long) -> Unit) {
-    val ctx = LocalContext.current
+    var customOpen by remember { mutableStateOf(false) }
     val others = listOf(5, 10, 30, 60, 180).filter { it != entry.snoozeMinutes }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -164,14 +168,24 @@ private fun AlarmScreen(entry: AlarmEntry, onDone: () -> Unit, onSnooze: (Long) 
                     Text(stringResource(R.string.snooze_tomorrow))
                 }
                 OutlinedButton(
-                    onClick = {
-                        pickDateTime(ctx, System.currentTimeMillis() + 60 * 60_000L) { at -> onSnooze(at) }
-                    },
+                    onClick = { customOpen = true },
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(stringResource(R.string.snooze_custom))
                 }
             }
         }
+    }
+    if (customOpen) {
+        ReminderDialog(
+            initialTime = System.currentTimeMillis() + 60 * 60_000L,
+            initialRepeat = null,
+            allowRepeat = false,
+            onDismiss = { customOpen = false },
+            onConfirm = { at, _ ->
+                customOpen = false
+                onSnooze(at)
+            },
+        )
     }
 }

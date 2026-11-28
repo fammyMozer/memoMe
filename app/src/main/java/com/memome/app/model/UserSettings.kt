@@ -1,0 +1,27 @@
+package com.memome.app.model
+
+import com.google.firebase.firestore.DocumentSnapshot
+
+/** Personal preferences, saved in the cloud under users/{uid} so they follow the user to a new phone. */
+data class UserSettings(
+    val defaultHour: Int = 9,
+    val defaultMinute: Int = 0,
+    val defaultSnooze: Int = Memo.DEFAULT_SNOOZE,
+) {
+    fun toMap(): Map<String, Any> = mapOf(
+        "defaultHour" to defaultHour,
+        "defaultMinute" to defaultMinute,
+        "defaultSnooze" to defaultSnooze,
+    )
+
+    companion object {
+        fun fromSnapshot(doc: DocumentSnapshot?): UserSettings {
+            if (doc == null || !doc.exists()) return UserSettings()
+            return UserSettings(
+                defaultHour = (doc.getLong("defaultHour") ?: 9L).toInt().coerceIn(0, 23),
+                defaultMinute = (doc.getLong("defaultMinute") ?: 0L).toInt().coerceIn(0, 59),
+                defaultSnooze = (doc.getLong("defaultSnooze") ?: Memo.DEFAULT_SNOOZE.toLong()).toInt(),
+            )
+        }
+    }
+}
