@@ -2,10 +2,16 @@
 
 package com.memome.app.ui
 
+import android.app.Activity
 import android.content.Intent
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.memome.app.LocaleHelper
 import com.memome.app.R
 import com.memome.app.alarm.AlarmScheduler
 import com.memome.app.alarm.Notifications
@@ -58,6 +65,26 @@ fun SettingsScreen(
 ) {
     val ctx = LocalContext.current
     var timeDialog by remember { mutableStateOf(false) }
+    var language by remember { mutableStateOf(LocaleHelper.get(ctx)) }
+    var soundName by remember { mutableStateOf(Notifications.soundName(ctx)) }
+    val soundPickerTitle = stringResource(R.string.settings_sound)
+    val soundPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val data = result.data
+            val uri: Uri? = if (data == null) {
+                null
+            } else if (Build.VERSION.SDK_INT >= 33) {
+                data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            }
+            if (uri != null) {
+                Notifications.setSound(ctx, uri)
+                soundName = Notifications.soundName(ctx)
+            }
+        }
+    }
 
     BackHandler { onBack() }
 
@@ -79,6 +106,35 @@ fun SettingsScreen(
                 .padding(padding)
                 .verticalScroll(rememberScrollState()),
         ) {
+            SectionTitle(stringResource(R.string.settings_language))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                    .horizontalScroll(rememberScrollState()),
+            ) {
+                val options = listOf(
+                    LocaleHelper.SYSTEM to stringResource(R.string.language_system),
+                    LocaleHelper.HEBREW to "עברית",
+                    LocaleHelper.ENGLISH to "English",
+                )
+                for ((value, label) in options) {
+                    FilterChip(
+                        selected = language == value,
+                        onClick = {
+                            if (language != value) {
+                                LocaleHelper.set(ctx, value)
+                                language = value
+                                Notifications.createChannels(ctx)
+                                (ctx as? Activity)?.recreate()
+                            }
+                        },
+                        label = { Text(label) },
+                    )
+                }
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             SectionTitle(stringResource(R.string.settings_reminders))
 
             SettingRow(
@@ -106,13 +162,31 @@ fun SettingsScreen(
 
             SettingRow(
                 title = stringResource(R.string.settings_sound),
-                value = stringResource(R.string.settings_sound_desc),
+                value = soundName.ifBlank { stringResource(R.string.settings_sound_default) },
+                onClick = {
+                    val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+                        .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                        .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Notifications.soundUri(ctx))
+                        .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, soundPickerTitle)
+                    try {
+                        soundPicker.launch(intent)
+                    } catch (e: Exception) {
+                        // No sound picker on this phone.
+                    }
+                },
+            )
+
+            SettingRow(
+                title = stringResource(R.string.settings_vibration),
+                value = stringResource(R.string.settings_vibration_desc),
                 onClick = {
                     try {
                         ctx.startActivity(
                             Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
                                 .putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
-                                .putExtra(Settings.EXTRA_CHANNEL_ID, Notifications.CHANNEL_ALARMS),
+                                .putExtra(Settings.EXTRA_CHANNEL_ID, Notifications.channelId(ctx)),
                         )
                     } catch (e: Exception) {
                         // Settings screen not available.

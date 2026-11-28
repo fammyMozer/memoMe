@@ -72,7 +72,7 @@
     <string name="settings_reminders">Reminders</string>
     <string name="settings_default_time">Default reminder time</string>
     <string name="settings_default_snooze">Default snooze for new memos</string>
-    <string name="settings_sound">Sound and vibration</string>
+    <string name="settings_sound">Reminder sound</string>
     <string name="settings_sound_desc">Choose the reminder sound in Android settings</string>
     <string name="settings_test">Test reminder</string>
     <string name="settings_test_desc">Rings in 10 seconds, to check that everything works</string>
@@ -89,4 +89,9 @@
     <string name="settings_about">About</string>
     <string name="settings_version">Version %1$d</string>
     <string name="settings_check_update">Tap to check for updates</string>
+    <string name="settings_language">Language and direction</string>
+    <string name="language_system">Like the phone</string>
+    <string name="settings_sound_default">Default alarm sound</string>
+    <string name="settings_vibration">Vibration and more</string>
+    <string name="settings_vibration_desc">Vibration, volume and do-not-disturb, in Android settings</string>
 </resources>

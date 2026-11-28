@@ -10,31 +10,77 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import com.memome.app.LocaleHelper
 import com.memome.app.R
 
 object Notifications {
-    const val CHANNEL_ALARMS = "memome_alarms"
     const val ACTION_DONE = "com.memome.app.ACTION_DONE"
     const val ACTION_SNOOZE = "com.memome.app.ACTION_SNOOZE"
 
-    fun createChannels(ctx: Context) {
-        val nm = ctx.getSystemService(NotificationManager::class.java)
-        val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+    private const val PREFS = "memome_sound"
+    private const val KEY_URI = "sound_uri"
+    private const val KEY_VERSION = "channel_version"
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /**
+     * Android fixes a channel's sound when it is created, so each sound change
+     * creates a new channel with a new id.
+     */
+    fun channelId(ctx: Context): String {
+        val version = prefs(ctx).getInt(KEY_VERSION, 0)
+        return if (version == 0) "memome_alarms" else "memome_alarms_v$version"
+    }
+
+    /** The chosen reminder sound, or the phone's default alarm sound. */
+    fun soundUri(ctx: Context): Uri? {
+        val saved = prefs(ctx).getString(KEY_URI, null)
+        if (saved != null) return Uri.parse(saved)
+        return RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+    }
+
+    fun soundName(ctx: Context): String {
+        val uri = soundUri(ctx) ?: return ""
+        return try {
+            RingtoneManager.getRingtone(ctx, uri)?.getTitle(ctx) ?: ""
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    fun setSound(ctx: Context, uri: Uri?) {
+        if (uri == null) return
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val oldId = channelId(ctx)
+        val version = prefs(ctx).getInt(KEY_VERSION, 0) + 1
+        prefs(ctx).edit().putString(KEY_URI, uri.toString()).putInt(KEY_VERSION, version).commit()
+        try {
+            nm.deleteNotificationChannel(oldId)
+        } catch (e: Exception) {
+            // Ignore.
+        }
+        createChannels(ctx)
+    }
+
+    fun createChannels(context: Context) {
+        val ctx = LocaleHelper.wrap(context)
+        val nm = ctx.getSystemService(NotificationManager::class.java)
         val attrs = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
         val channel = NotificationChannel(
-            CHANNEL_ALARMS,
+            channelId(ctx),
             ctx.getString(R.string.channel_alarms),
             NotificationManager.IMPORTANCE_HIGH,
         )
         channel.description = ctx.getString(R.string.channel_alarms_desc)
-        channel.setSound(sound, attrs)
+        channel.setSound(soundUri(ctx), attrs)
         channel.enableVibration(true)
         channel.vibrationPattern = longArrayOf(0, 800, 400, 800, 400, 800)
         channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
@@ -47,7 +93,9 @@ object Notifications {
         ctx.getSystemService(NotificationManager::class.java).cancel(notificationId(key))
     }
 
-    fun showAlarm(ctx: Context, entry: AlarmEntry) {
+    fun showAlarm(context: Context, entry: AlarmEntry) {
+        val ctx = LocaleHelper.wrap(context)
+        createChannels(ctx)
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
@@ -75,7 +123,7 @@ object Notifications {
 
         val title = entry.title.ifBlank { entry.body.ifBlank { ctx.getString(R.string.app_name) } }
 
-        val notification = NotificationCompat.Builder(ctx, CHANNEL_ALARMS)
+        val notification = NotificationCompat.Builder(ctx, channelId(ctx))
             .setSmallIcon(R.drawable.ic_stat_memo)
             .setContentTitle(title)
             .setContentText(entry.body)

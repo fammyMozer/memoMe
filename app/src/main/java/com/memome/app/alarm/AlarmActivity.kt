@@ -1,6 +1,7 @@
 package com.memome.app.alarm
 
 import android.os.Build
+import android.content.Context
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -38,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.memome.app.LocaleHelper
 import com.memome.app.R
 import com.memome.app.ui.durationLabel
 import com.memome.app.ui.ReminderDialog
@@ -45,6 +47,10 @@ import com.memome.app.ui.theme.MemoTheme
 
 /** Full-screen "alarm clock" view that appears when a reminder rings. */
 class AlarmActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 27) {

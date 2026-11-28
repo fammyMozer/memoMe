@@ -71,7 +71,7 @@
     <string name="settings_reminders">תזכורות</string>
     <string name="settings_default_time">שעת ברירת מחדל לתזכורת</string>
     <string name="settings_default_snooze">נודניק קבוע לפתקים חדשים</string>
-    <string name="settings_sound">צליל ורטט</string>
+    <string name="settings_sound">צליל התזכורת</string>
     <string name="settings_sound_desc">בחירת צליל התזכורת בהגדרות של אנדרואיד</string>
     <string name="settings_test">תזכורת לבדיקה</string>
     <string name="settings_test_desc">מצלצלת בעוד 10 שניות, כדי לבדוק שהכול עובד</string>
@@ -88,4 +88,9 @@
     <string name="settings_about">אודות</string>
     <string name="settings_version">גרסה %1$d</string>
     <string name="settings_check_update">לחצו כדי לבדוק אם יש עדכון</string>
+    <string name="settings_language">שפה וכיוון</string>
+    <string name="language_system">לפי הטלפון</string>
+    <string name="settings_sound_default">צליל השעון המעורר של הטלפון</string>
+    <string name="settings_vibration">רטט והגדרות נוספות</string>
+    <string name="settings_vibration_desc">רטט, עוצמה ומצב נא לא להפריע, בהגדרות של אנדרואיד</string>
 </resources>
