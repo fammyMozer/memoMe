@@ -51,6 +51,8 @@ private val SNOOZE_OPTIONS = listOf(5, 10, 15, 30, 60)
 fun SettingsScreen(
     email: String,
     settings: UserSettings,
+    currentVersion: Long,
+    onCheckUpdate: (((Boolean?) -> Unit)) -> Unit,
     onSave: (UserSettings) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -127,6 +129,26 @@ fun SettingsScreen(
                 onClick = {
                     AlarmScheduler.scheduleTest(ctx, testTitle, testBody, settings.defaultSnooze)
                     Toast.makeText(ctx, testToast, Toast.LENGTH_SHORT).show()
+                },
+            )
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            SectionTitle(stringResource(R.string.settings_about))
+            val msgAvailable = stringResource(R.string.update_found)
+            val msgLatest = stringResource(R.string.update_none)
+            val msgFailed = stringResource(R.string.update_check_failed)
+            SettingRow(
+                title = stringResource(R.string.settings_version, currentVersion.toInt()),
+                value = stringResource(R.string.settings_check_update),
+                onClick = {
+                    onCheckUpdate { result ->
+                        val msg = when (result) {
+                            true -> msgAvailable
+                            false -> msgLatest
+                            null -> msgFailed
+                        }
+                        Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
+                    }
                 },
             )
 

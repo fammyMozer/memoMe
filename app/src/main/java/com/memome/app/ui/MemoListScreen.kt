@@ -31,7 +31,9 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -74,6 +76,8 @@ fun MemoListScreen(
     onNew: (String) -> Unit,
     onToggleItem: (Memo, String) -> Unit,
     onOpenSettings: () -> Unit,
+    update: UpdateState,
+    onUpdate: () -> Unit,
     onSignOut: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -133,6 +137,9 @@ fun MemoListScreen(
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 180.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            if (update.available) {
+                item { UpdateBanner(update, onUpdate) }
+            }
             item { PermissionBanners() }
             if (memos.isEmpty()) {
                 item {
@@ -283,6 +290,43 @@ private fun PermissionBanners() {
                         Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
                         Uri.parse("package:" + ctx.packageName),
                     ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdateBanner(update: UpdateState, onUpdate: () -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.update_available, (update.latest ?: 0L).toInt()),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                Button(onClick = onUpdate, enabled = !update.downloading) {
+                    Text(stringResource(R.string.update_now))
+                }
+            }
+            if (update.downloading) {
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    progress = { update.progress },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (update.failed) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(R.string.update_failed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
                 )
             }
         }

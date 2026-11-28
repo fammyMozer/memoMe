@@ -12,6 +12,22 @@ import com.memome.app.model.UserSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import android.content.Context
+import androidx.lifecycle.viewModelScope
+import com.memome.app.update.Updater
+
+/** State of the in-app update: newest version on GitHub and download progress. */
+data class UpdateState(
+    val current: Long = 0L,
+    val latest: Long? = null,
+    val downloading: Boolean = false,
+    val progress: Float = 0f,
+    val failed: Boolean = false,
+) {
+    val available: Boolean
+        get() = latest != null && latest > current
+}
 
 class MemoViewModel(app: Application) : AndroidViewModel(app) {
     private val auth = FirebaseAuth.getInstance()
@@ -40,8 +56,44 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
         listen(a.currentUser)
     }
 
+    private val _update = MutableStateFlow(UpdateState(current = Updater.currentVersion(app)))
+    val update: StateFlow<UpdateState> = _update.asStateFlow()
+
     init {
         auth.addAuthStateListener(authListener)
+        checkForUpdate(null)
+    }
+
+    /** Asks GitHub for the newest version. [onResult] gets true / false, or null if the check failed. */
+    fun checkForUpdate(onResult: ((Boolean?) -> Unit)?) {
+        viewModelScope.launch {
+            val latest = Updater.latestVersion()
+            if (latest != null) _update.value = _update.value.copy(latest = latest)
+            onResult?.invoke(if (latest == null) null else _update.value.available)
+        }
+    }
+
+    /** Downloads the new version and opens the installer. Needs an Activity context. */
+    fun startUpdate(activityContext: Context) {
+        if (_update.value.downloading) return
+        if (!Updater.canInstall(activityContext)) {
+            Updater.openInstallPermission(activityContext)
+            return
+        }
+        _update.value = _update.value.copy(downloading = true, progress = 0f, failed = false)
+        viewModelScope.launch {
+            val file = Updater.download(activityContext.applicationContext) { p ->
+                _update.value = _update.value.copy(progress = p)
+            }
+            _update.value = _update.value.copy(downloading = false, failed = file == null)
+            if (file != null) {
+                try {
+                    Updater.install(activityContext, file)
+                } catch (e: Exception) {
+                    _update.value = _update.value.copy(failed = true)
+                }
+            }
+        }
     }
 
     private fun context(): Application = getApplication<Application>()

@@ -80,4 +80,13 @@
     <string name="test_title">Test reminder</string>
     <string name="test_body">If you hear this, reminders work.</string>
     <string name="test_scheduled">The test reminder will ring in 10 seconds</string>
+    <string name="update_available">A new version is available (%1$d)</string>
+    <string name="update_now">Update</string>
+    <string name="update_failed">Download failed. Check the internet connection and try again.</string>
+    <string name="update_found">A new version is available. Go back to the main screen to update.</string>
+    <string name="update_none">You have the latest version</string>
+    <string name="update_check_failed">Could not check for updates. Check the internet connection.</string>
+    <string name="settings_about">About</string>
+    <string name="settings_version">Version %1$d</string>
+    <string name="settings_check_update">Tap to check for updates</string>
 </resources>

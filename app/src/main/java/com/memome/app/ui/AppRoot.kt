@@ -47,6 +47,7 @@ fun AppRoot(vm: MemoViewModel) {
     val memos by vm.memos.collectAsState()
     val settings by vm.settings.collectAsState()
     val showSettings by vm.showSettings.collectAsState()
+    val update by vm.update.collectAsState()
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -61,6 +62,8 @@ fun AppRoot(vm: MemoViewModel) {
         SettingsScreen(
             email = currentUser.email ?: "",
             settings = settings,
+            currentVersion = update.current,
+            onCheckUpdate = { onResult -> vm.checkForUpdate(onResult) },
             onSave = { vm.saveSettings(it) },
             onBack = { vm.closeSettings() },
         )
@@ -85,6 +88,8 @@ fun AppRoot(vm: MemoViewModel) {
             onNew = { type -> vm.newMemo(type) },
             onToggleItem = { m, itemId -> vm.toggleItem(m, itemId) },
             onOpenSettings = { vm.openSettings() },
+            update = update,
+            onUpdate = { vm.startUpdate(ctx) },
             onSignOut = {
                 vm.onSigningOut()
                 scope.launch { AuthHelper.signOut(ctx) }
