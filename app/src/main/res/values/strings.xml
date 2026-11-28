@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">memoMe</string>
+    <string name="tagline">Notes and lists that nudge you until you do them</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_in_error">Sign-in failed</string>
+    <string name="sign_out">Sign out</string>
+
+    <string name="new_note">Note</string>
+    <string name="new_list">List</string>
+    <string name="empty_list">No memos yet. Tap Note or List to create one.</string>
+    <string name="more_items">+%1$d more</string>
+
+    <string name="title_hint">Title</string>
+    <string name="note_hint">Write something…</string>
+    <string name="item_hint">List item</string>
+    <string name="add_item">Add item</string>
+    <string name="add_reminder">Add reminder</string>
+    <string name="remove_reminder">Remove reminder</string>
+    <string name="reminder_past">This time has already passed</string>
+    <string name="snooze_default">Default snooze:</string>
+    <string name="minutes_fmt">%1$d min</string>
+    <string name="hours_fmt">%1$d h</string>
+    <string name="back">Back</string>
+    <string name="delete">Delete</string>
+    <string name="delete_confirm">Delete this memo?</string>
+    <string name="cancel">Cancel</string>
+
+    <string name="channel_alarms">Reminders</string>
+    <string name="channel_alarms_desc">Alarm-style reminders with sound and vibration</string>
+    <string name="action_done">Done</string>
+    <string name="action_snooze_n">Snooze %1$d min</string>
+    <string name="alarm_snooze_title">Snooze for</string>
+    <string name="snooze_tomorrow">Tomorrow</string>
+    <string name="snooze_custom">Pick a time</string>
+
+    <string name="perm_notifications">Notifications are off, so reminders cannot ring.</string>
+    <string name="perm_exact">Allow exact alarms so reminders ring on time.</string>
+    <string name="perm_fullscreen">Allow full-screen alerts so reminders can wake the screen.</string>
+    <string name="perm_fix">Fix</string>
+</resources>

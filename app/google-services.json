@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "287036779528",
+    "project_id": "memome-6a336",
+    "storage_bucket": "memome-6a336.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:287036779528:android:574e52dd0e8ede1fd1b5bd",
+        "android_client_info": {
+          "package_name": "com.memome.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "287036779528-obm3b7sq3reqrb4obbktosvsrparo21o.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.memome.app",
+            "certificate_hash": "62802245f809f2fe18c9127f0255e4c31672edbc"
+          }
+        },
+        {
+          "client_id": "287036779528-rje6eijtkd8h6cjem96dtreef8eno3hf.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAvcdWgo516End89m3Nm6O3Rip5iAd-fOk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "287036779528-rje6eijtkd8h6cjem96dtreef8eno3hf.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

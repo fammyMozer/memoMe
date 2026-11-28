@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tagline">פתקים ורשימות שמנדנדים עד שעושים אותם</string>
+    <string name="sign_in_google">התחברות עם גוגל</string>
+    <string name="sign_in_error">ההתחברות נכשלה</string>
+    <string name="sign_out">התנתקות</string>
+
+    <string name="new_note">פתק</string>
+    <string name="new_list">רשימה</string>
+    <string name="empty_list">עדיין אין כאן כלום. לחצו על פתק או רשימה כדי להתחיל.</string>
+    <string name="more_items">ועוד %1$d</string>
+
+    <string name="title_hint">כותרת</string>
+    <string name="note_hint">כתבו משהו…</string>
+    <string name="item_hint">פריט ברשימה</string>
+    <string name="add_item">הוספת פריט</string>
+    <string name="add_reminder">הוספת תזכורת</string>
+    <string name="remove_reminder">הסרת התזכורת</string>
+    <string name="reminder_past">השעה הזאת כבר עברה</string>
+    <string name="snooze_default">נודניק קבוע:</string>
+    <string name="minutes_fmt">%1$d דק׳</string>
+    <string name="hours_fmt">%1$d שע׳</string>
+    <string name="back">חזרה</string>
+    <string name="delete">מחיקה</string>
+    <string name="delete_confirm">למחוק את הפתק?</string>
+    <string name="cancel">ביטול</string>
+
+    <string name="channel_alarms">תזכורות</string>
+    <string name="channel_alarms_desc">תזכורות בסגנון שעון מעורר, עם צליל ורטט</string>
+    <string name="action_done">סיימתי</string>
+    <string name="action_snooze_n">נודניק %1$d דק׳</string>
+    <string name="alarm_snooze_title">נודניק ל:</string>
+    <string name="snooze_tomorrow">מחר</string>
+    <string name="snooze_custom">בחירת שעה</string>
+
+    <string name="perm_notifications">ההתראות כבויות, ולכן התזכורות לא יצלצלו.</string>
+    <string name="perm_exact">יש לאשר שעונים מדויקים כדי שהתזכורות יצלצלו בזמן.</string>
+    <string name="perm_fullscreen">יש לאשר התראות במסך מלא כדי שהתזכורת תדליק את המסך.</string>
+    <string name="perm_fix">אישור</string>
+</resources>
