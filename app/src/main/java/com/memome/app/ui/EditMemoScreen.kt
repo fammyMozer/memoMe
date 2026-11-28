@@ -80,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.net.Uri
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import com.memome.app.R
 import com.memome.app.alarm.Notifications
 import com.memome.app.model.ChecklistItem
@@ -707,6 +708,16 @@ fun Avatar(email: String, ink: Color, bg: Color, size: Int = 32) {
             .background(ink)
             .border(2.dp, bg, CircleShape),
     ) {
-        Text(initialOf(email), color = bg, fontWeight = FontWeight.Bold, fontSize = (size * 0.38f).sp, maxLines = 1)
+        // Fixed size inside the circle, even when the phone uses a large font.
+        val fontScale = LocalDensity.current.fontScale
+        val textSize = (size * 0.36f / fontScale).sp
+        Text(
+            initialOf(email),
+            color = bg,
+            fontWeight = FontWeight.Bold,
+            fontSize = textSize,
+            lineHeight = textSize,
+            maxLines = 1,
+        )
     }
 }
