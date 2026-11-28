@@ -22,6 +22,7 @@ import com.memome.app.sync.SyncWorker
 data class UpdateState(
     val current: Long = 0L,
     val latest: Long? = null,
+    val latestName: String = "",
     val downloading: Boolean = false,
     val progress: Float = 0f,
     val failed: Boolean = false,
@@ -69,7 +70,7 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
     fun checkForUpdate(onResult: ((Boolean?) -> Unit)?) {
         viewModelScope.launch {
             val latest = Updater.latestVersion()
-            if (latest != null) _update.value = _update.value.copy(latest = latest)
+            if (latest != null) _update.value = _update.value.copy(latest = latest.build, latestName = latest.name)
             onResult?.invoke(if (latest == null) null else _update.value.available)
         }
     }
@@ -162,9 +163,10 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
 
     fun myEmail(): String = auth.currentUser?.email ?: ""
 
-    fun save(memo: Memo) {
-        val u = auth.currentUser ?: return
-        val email = u.email ?: return
+    /** Saves the memo and returns its id. */
+    fun save(memo: Memo): String? {
+        val u = auth.currentUser ?: return null
+        val email = u.email ?: return null
         val now = System.currentTimeMillis()
         val collection = db.collection("memos")
         val ref = if (memo.id.isBlank()) collection.document() else collection.document(memo.id)
@@ -181,6 +183,7 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
             updatedAt = now,
         )
         ref.set(toSave.toMap())
+        return ref.id
     }
 
     fun delete(memo: Memo) {

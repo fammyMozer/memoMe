@@ -105,8 +105,11 @@ fun ReminderDialog(
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    fun anchorMillis(): Long =
-        date.atTime(LocalTime.of(hour, minute)).atZone(zone).toInstant().toEpochMilli()
+    // Weekly reminders start this week; the chosen weekdays decide when they ring.
+    fun anchorMillis(): Long {
+        val day = if (freq == RepeatRule.WEEKLY) today else date
+        return day.atTime(LocalTime.of(hour, minute)).atZone(zone).toInstant().toEpochMilli()
+    }
 
     fun buildRule(): RepeatRule? {
         if (freq == FREQ_NONE) return null
@@ -137,9 +140,14 @@ fun ReminderDialog(
                 .padding(horizontal = 20.dp)
                 .navigationBarsPadding(),
         ) {
-            // Header: chosen day in words
+            // Header: chosen day in words (or the weekly pattern)
+            val weeklyRule = if (freq == RepeatRule.WEEKLY) buildRule() else null
             Text(
-                text = friendlyDay(date) + " · " + date.format(DateTimeFormatter.ofPattern("d.M.yyyy")),
+                text = if (weeklyRule != null) {
+                    repeatSummary(weeklyRule)
+                } else {
+                    friendlyDay(date) + " · " + date.format(DateTimeFormatter.ofPattern("d.M.yyyy"))
+                },
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -166,7 +174,8 @@ fun ReminderDialog(
                 }
             }
 
-            // Date
+            // Date (not needed for weekly: the weekdays decide)
+            if (freq != RepeatRule.WEEKLY) {
             Spacer(Modifier.height(18.dp))
             SectionLabel(stringResource(if (freq == FREQ_NONE) R.string.date_label else R.string.start_date_label))
             Row(
@@ -207,6 +216,8 @@ fun ReminderDialog(
                         )
                     }
                 }
+            }
+
             }
 
             // Repeat
@@ -310,7 +321,11 @@ fun ReminderDialog(
                         if (preview != null) {
                             Spacer(Modifier.height(12.dp))
                             Text(
-                                repeatSummary(preview) + " · " + stringResource(R.string.starting_short, friendlyDay(date)),
+                                if (freq == RepeatRule.WEEKLY) {
+                                    repeatSummary(preview)
+                                } else {
+                                    repeatSummary(preview) + " · " + stringResource(R.string.starting_short, friendlyDay(date))
+                                },
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 14.sp,
                             )

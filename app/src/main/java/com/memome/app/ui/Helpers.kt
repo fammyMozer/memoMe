@@ -115,6 +115,19 @@ fun friendlyDay(date: LocalDate): String {
     }
 }
 
-/** First letter of an email, for the little round avatars. */
-fun initialOf(email: String): String =
-    email.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+/**
+ * Two-letter initials for the round avatars.
+ * Uses the person's name when known ("Ruth Mozer" -> "RM"), otherwise the email ("ruth.mozer@..." -> "RM").
+ */
+fun initialsOf(name: String?, email: String): String {
+    val source = name?.trim().takeUnless { it.isNullOrBlank() } ?: email.substringBefore("@")
+    val parts = source.split(' ', '.', '_', '-').filter { it.isNotBlank() && it.first().isLetter() }
+    val result = when {
+        parts.size >= 2 -> "" + parts[0].first() + parts[1].first()
+        parts.size == 1 -> parts[0].take(2)
+        else -> source.take(2)
+    }
+    return result.uppercase().ifBlank { "?" }
+}
+
+fun initialOf(email: String): String = initialsOf(null, email)

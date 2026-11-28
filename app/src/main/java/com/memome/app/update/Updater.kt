@@ -25,8 +25,25 @@ object Updater {
             0L
         }
 
-    /** The newest build number on GitHub, or null if it could not be checked. */
-    suspend fun latestVersion(): Long? = withContext(Dispatchers.IO) {
+    fun versionName(ctx: Context): String =
+        try {
+            ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: ""
+        } catch (e: Exception) {
+            ""
+        }
+
+    /** A release on GitHub: build number and the version people see (for example 0.4.0). */
+    data class Release(val build: Long, val name: String)
+
+    /** Reads tags like "v0.4.0-build12" (and older ones like "build-5"). */
+    fun parseTag(tag: String): Release? {
+        val build = tag.substringAfterLast("build").trimStart('-').toLongOrNull() ?: return null
+        val name = if (tag.startsWith("v")) tag.removePrefix("v").substringBefore("-build") else build.toString()
+        return Release(build, name)
+    }
+
+    /** The newest release on GitHub, or null if it could not be checked. */
+    suspend fun latestVersion(): Release? = withContext(Dispatchers.IO) {
         try {
             val conn = URL(LATEST_API).openConnection() as HttpURLConnection
             conn.connectTimeout = 10_000
@@ -37,7 +54,7 @@ object Updater {
                     null
                 } else {
                     val text = conn.inputStream.bufferedReader().use { it.readText() }
-                    JSONObject(text).optString("tag_name").removePrefix("build-").toLongOrNull()
+                    parseTag(JSONObject(text).optString("tag_name"))
                 }
             } finally {
                 conn.disconnect()

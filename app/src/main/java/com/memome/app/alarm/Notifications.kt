@@ -21,30 +21,34 @@ object Notifications {
     const val ACTION_DONE = "com.memome.app.ACTION_DONE"
     const val ACTION_SNOOZE = "com.memome.app.ACTION_SNOOZE"
 
+    /** Silent channel: memoMe plays the sound itself (like an alarm clock). */
+    private const val CHANNEL_QUIET = "memome_alarm_quiet"
+
+    /** Backup channel with the phone's alarm sound, used only if memoMe cannot play the sound itself. */
+    private const val CHANNEL_LOUD = "memome_alarm_loud"
+
     private const val PREFS = "memome_sound"
     private const val KEY_URI = "sound_uri"
-    private const val KEY_VERSION = "channel_version"
+    private const val KEY_NAME = "sound_name"
+    private const val KEY_VIBRATE = "vibrate"
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /**
-     * Android fixes a channel's sound when it is created, so each sound change
-     * creates a new channel with a new id.
-     */
-    fun channelId(ctx: Context): String {
-        val version = prefs(ctx).getInt(KEY_VERSION, 0)
-        return if (version == 0) "memome_alarms" else "memome_alarms_v$version"
-    }
+    fun defaultSoundUri(): Uri? =
+        RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
     /** The chosen reminder sound, or the phone's default alarm sound. */
     fun soundUri(ctx: Context): Uri? {
         val saved = prefs(ctx).getString(KEY_URI, null)
         if (saved != null) return Uri.parse(saved)
-        return RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        return defaultSoundUri()
     }
 
     fun soundName(ctx: Context): String {
+        val savedName = prefs(ctx).getString(KEY_NAME, null)
+        if (!savedName.isNullOrBlank()) return savedName
         val uri = soundUri(ctx) ?: return ""
         return try {
             RingtoneManager.getRingtone(ctx, uri)?.getTitle(ctx) ?: ""
@@ -53,55 +57,114 @@ object Notifications {
         }
     }
 
-    fun setSound(ctx: Context, uri: Uri?) {
-        if (uri == null) return
-        val nm = ctx.getSystemService(NotificationManager::class.java)
-        val oldId = channelId(ctx)
-        val version = prefs(ctx).getInt(KEY_VERSION, 0) + 1
-        prefs(ctx).edit().putString(KEY_URI, uri.toString()).putInt(KEY_VERSION, version).commit()
-        try {
-            nm.deleteNotificationChannel(oldId)
-        } catch (e: Exception) {
-            // Ignore.
-        }
-        createChannels(ctx)
+    fun setSound(ctx: Context, uri: Uri, name: String?) {
+        prefs(ctx).edit()
+            .putString(KEY_URI, uri.toString())
+            .putString(KEY_NAME, name)
+            .commit()
     }
+
+    private const val MEMO_PREFS = "memome_memo_sounds"
+
+    /** A sound chosen for one memo on this phone: its uri and name, or null for the general sound. */
+    fun memoSound(ctx: Context, memoId: String): Pair<Uri, String>? {
+        if (memoId.isBlank()) return null
+        val p = ctx.getSharedPreferences(MEMO_PREFS, Context.MODE_PRIVATE)
+        val uri = p.getString(memoId, null) ?: return null
+        return Uri.parse(uri) to (p.getString(memoId + "#name", null) ?: "")
+    }
+
+    fun setMemoSound(ctx: Context, memoId: String, uri: Uri?, name: String) {
+        if (memoId.isBlank()) return
+        val edit = ctx.getSharedPreferences(MEMO_PREFS, Context.MODE_PRIVATE).edit()
+        if (uri == null) {
+            edit.remove(memoId).remove(memoId + "#name")
+        } else {
+            edit.putString(memoId, uri.toString()).putString(memoId + "#name", name)
+        }
+        edit.commit()
+    }
+
+    /** The sound to play for this memo: its own sound if chosen, otherwise the general one. */
+    fun soundUriFor(ctx: Context, memoId: String): Uri? = memoSound(ctx, memoId)?.first ?: soundUri(ctx)
+
+    fun vibrate(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_VIBRATE, true)
+
+    fun setVibrate(ctx: Context, on: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_VIBRATE, on).commit()
+    }
+
+    /** The channel whose settings a user may want to open. */
+    fun channelId(ctx: Context): String = CHANNEL_QUIET
 
     fun createChannels(context: Context) {
         val ctx = LocaleHelper.wrap(context)
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        val attrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
-        val channel = NotificationChannel(
-            channelId(ctx),
+
+        // Remove channels from older versions.
+        for (old in listOf("memome_alarms") + (1..30).map { "memome_alarms_v$it" }) {
+            try {
+                if (nm.getNotificationChannel(old) != null) nm.deleteNotificationChannel(old)
+            } catch (e: Exception) {
+                // Ignore.
+            }
+        }
+
+        val quiet = NotificationChannel(
+            CHANNEL_QUIET,
             ctx.getString(R.string.channel_alarms),
             NotificationManager.IMPORTANCE_HIGH,
         )
-        channel.description = ctx.getString(R.string.channel_alarms_desc)
-        channel.setSound(soundUri(ctx), attrs)
-        channel.enableVibration(true)
-        channel.vibrationPattern = longArrayOf(0, 800, 400, 800, 400, 800)
-        channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-        nm.createNotificationChannel(channel)
+        quiet.description = ctx.getString(R.string.channel_alarms_desc)
+        quiet.setSound(null, null)
+        quiet.enableVibration(false)
+        quiet.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        nm.createNotificationChannel(quiet)
+
+        val loud = NotificationChannel(
+            CHANNEL_LOUD,
+            ctx.getString(R.string.channel_alarms_backup),
+            NotificationManager.IMPORTANCE_HIGH,
+        )
+        loud.setSound(
+            defaultSoundUri(),
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build(),
+        )
+        loud.enableVibration(true)
+        loud.vibrationPattern = longArrayOf(0, 800, 400, 800, 400, 800)
+        loud.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        nm.createNotificationChannel(loud)
     }
 
     fun notificationId(key: String): Int = key.hashCode()
 
     fun cancel(ctx: Context, key: String) {
+        if (AlarmSoundService.currentKey == key) AlarmSoundService.stop(ctx)
         ctx.getSystemService(NotificationManager::class.java).cancel(notificationId(key))
     }
 
+    fun canNotify(ctx: Context): Boolean =
+        Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+
+    /** Rings: starts the sound service, or falls back to a loud notification. */
     fun showAlarm(context: Context, entry: AlarmEntry) {
+        if (!canNotify(context)) return
+        try {
+            AlarmSoundService.start(context, entry.key)
+        } catch (e: Exception) {
+            showLoud(context, entry)
+        }
+    }
+
+    /** The reminder notification, without sound (the service plays the sound). */
+    fun build(context: Context, entry: AlarmEntry, loud: Boolean): Notification {
         val ctx = LocaleHelper.wrap(context)
         createChannels(ctx)
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
         val nid = notificationId(entry.key)
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
@@ -123,7 +186,7 @@ object Notifications {
 
         val title = entry.title.ifBlank { entry.body.ifBlank { ctx.getString(R.string.app_name) } }
 
-        val notification = NotificationCompat.Builder(ctx, channelId(ctx))
+        val notification = NotificationCompat.Builder(ctx, if (loud) CHANNEL_LOUD else CHANNEL_QUIET)
             .setSmallIcon(R.drawable.ic_stat_memo)
             .setContentTitle(title)
             .setContentText(entry.body)
@@ -138,9 +201,21 @@ object Notifications {
             .addAction(0, ctx.getString(R.string.action_done), donePi)
             .addAction(0, ctx.getString(R.string.action_snooze_n, entry.snoozeMinutes), snoozePi)
             .build()
-        // Keep ringing until the user reacts, like an alarm clock.
-        notification.flags = notification.flags or Notification.FLAG_INSISTENT
+        if (loud) notification.flags = notification.flags or Notification.FLAG_INSISTENT
+        return notification
+    }
 
-        ctx.getSystemService(NotificationManager::class.java).notify(nid, notification)
+    /** Backup: a notification that plays the phone's alarm sound by itself. */
+    fun showLoud(context: Context, entry: AlarmEntry) {
+        if (!canNotify(context)) return
+        val notification = build(context, entry, loud = true)
+        context.getSystemService(NotificationManager::class.java).notify(notificationId(entry.key), notification)
+    }
+
+    /** Leaves the reminder on screen without sound (after the sound stopped by itself). */
+    fun showSilent(context: Context, entry: AlarmEntry) {
+        if (!canNotify(context)) return
+        val notification = build(context, entry, loud = false)
+        context.getSystemService(NotificationManager::class.java).notify(notificationId(entry.key), notification)
     }
 }

@@ -141,7 +141,7 @@ private fun AlarmScreen(entry: AlarmEntry, onDone: () -> Unit, onSnooze: (Long) 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brand.Honey),
+            .background(Brand.Red),
     ) {
         Column(
             modifier = Modifier
@@ -152,7 +152,7 @@ private fun AlarmScreen(entry: AlarmEntry, onDone: () -> Unit, onSnooze: (Long) 
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text(now, fontSize = 64.sp, fontWeight = FontWeight.Black, color = Brand.Ink)
+            Text(now, fontSize = 64.sp, fontWeight = FontWeight.Black, color = Color.White)
             Spacer(Modifier.height(16.dp))
             Box(
                 contentAlignment = Alignment.Center,
@@ -164,7 +164,7 @@ private fun AlarmScreen(entry: AlarmEntry, onDone: () -> Unit, onSnooze: (Long) 
                 Icon(
                     Icons.Filled.Notifications,
                     contentDescription = null,
-                    tint = Brand.Honey,
+                    tint = Color.White,
                     modifier = Modifier
                         .size(56.dp)
                         .rotate(angle),
@@ -175,20 +175,20 @@ private fun AlarmScreen(entry: AlarmEntry, onDone: () -> Unit, onSnooze: (Long) 
                 text = entry.title.ifBlank { stringResource(R.string.app_name) },
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold,
-                color = Brand.Ink,
+                color = Color.White,
                 textAlign = TextAlign.Center,
                 lineHeight = 34.sp,
             )
             if (entry.body.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
-                Text(entry.body, fontSize = 17.sp, color = Brand.InkSoft, textAlign = TextAlign.Center)
+                Text(entry.body, fontSize = 17.sp, color = Brand.Blush, textAlign = TextAlign.Center)
             }
 
             Spacer(Modifier.height(36.dp))
             BigButton(
                 text = stringResource(R.string.action_done),
                 container = Brand.Ink,
-                content = Brand.Cream,
+                content = Color.White,
                 onClick = onDone,
             )
             Spacer(Modifier.height(12.dp))
@@ -200,7 +200,7 @@ private fun AlarmScreen(entry: AlarmEntry, onDone: () -> Unit, onSnooze: (Long) 
             )
 
             Spacer(Modifier.height(20.dp))
-            Text(stringResource(R.string.alarm_snooze_title), color = Brand.InkSoft, fontSize = 14.sp)
+            Text(stringResource(R.string.alarm_snooze_title), color = Brand.Blush, fontSize = 14.sp)
             Spacer(Modifier.height(8.dp))
             for (row in others.chunked(3)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -259,9 +259,9 @@ private fun SmallChoice(text: String, modifier: Modifier = Modifier, onClick: ()
         modifier = modifier
             .height(46.dp)
             .clip(RoundedCornerShape(16.dp))
-            .border(1.5.dp, Brand.Ink.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+            .border(1.5.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
             .clickable { onClick() },
     ) {
-        Text(text, color = Brand.Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(text, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     }
 }

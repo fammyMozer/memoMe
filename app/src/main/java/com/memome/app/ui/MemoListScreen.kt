@@ -88,6 +88,7 @@ import java.util.Locale
 @Composable
 fun MemoListScreen(
     email: String,
+    name: String?,
     memos: List<Memo>,
     onOpen: (Memo) -> Unit,
     onNew: (String) -> Unit,
@@ -167,14 +168,18 @@ fun MemoListScreen(
                                 .clickable { menuOpen = true },
                         ) {
                             Text(
-                                initialOf(email),
+                                initialsOf(name, email),
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp,
+                                fontSize = 16.sp,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(text = { Text(email) }, onClick = {}, enabled = false)
+                            DropdownMenuItem(
+                                text = { Text(if (name.isNullOrBlank()) email else name + "\n" + email) },
+                                onClick = {},
+                                enabled = false,
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.settings)) },
                                 onClick = {
@@ -464,7 +469,7 @@ private fun UpdateBanner(update: UpdateState, onUpdate: () -> Unit) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = stringResource(R.string.update_available, (update.latest ?: 0L).toInt()),
+                    text = stringResource(R.string.update_available, update.latestName),
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,

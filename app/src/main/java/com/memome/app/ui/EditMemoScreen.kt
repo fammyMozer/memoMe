@@ -78,7 +78,10 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.net.Uri
+import androidx.compose.ui.platform.LocalContext
 import com.memome.app.R
+import com.memome.app.alarm.Notifications
 import com.memome.app.model.ChecklistItem
 import com.memome.app.model.Memo
 import com.memome.app.model.UserSettings
@@ -88,6 +91,9 @@ import com.memome.app.ui.theme.memoColor
 import com.memome.app.ui.theme.text
 
 private val SNOOZE_CHOICES = listOf(5, 10, 15, 30, 60)
+
+/** A sound picked for one memo in the editor. [uri] null means "use the general sound". */
+data class SoundChoice(val uri: Uri?, val name: String)
 
 @Composable
 private fun plainFieldColors(ink: Color): TextFieldColors = TextFieldDefaults.colors(
@@ -109,10 +115,22 @@ fun EditMemoScreen(
     settings: UserSettings,
     myEmail: String,
     myUid: String,
-    onClose: (Memo?) -> Unit,
+    onClose: (Memo?, SoundChoice?) -> Unit,
     onDelete: (Memo) -> Unit,
     onLeave: (Memo) -> Unit,
 ) {
+    val ctx = LocalContext.current
+    val initialSound = remember { Notifications.memoSound(ctx, initial.id) }
+    var soundChoice by remember { mutableStateOf<SoundChoice?>(null) }
+    var soundSheet by remember { mutableStateOf(false) }
+    val generalLabel = stringResource(R.string.sound_general)
+    val choice = soundChoice
+    val soundLabel = when {
+        choice != null -> if (choice.uri == null) generalLabel else choice.name.ifBlank { generalLabel }
+        initialSound != null -> initialSound.second.ifBlank { generalLabel }
+        else -> generalLabel
+    }
+    val soundUriNow: Uri? = if (choice != null) choice.uri else initialSound?.first
     var title by remember { mutableStateOf(initial.title) }
     var text by remember { mutableStateOf(initial.text) }
     val items = remember { mutableStateListOf<ChecklistItem>().apply { addAll(initial.items) } }
@@ -174,9 +192,9 @@ fun EditMemoScreen(
             result.members == initial.members.ifEmpty { listOf(myEmail) } &&
             ringMe == initialRingMe
         if (unchanged || (result.id.isBlank() && result.isBlank())) {
-            onClose(null)
+            onClose(null, soundChoice)
         } else {
-            onClose(result)
+            onClose(result, soundChoice)
         }
     }
 
@@ -198,6 +216,21 @@ fun EditMemoScreen(
                     }
                 },
                 actions = {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .padding(end = 4.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(ink)
+                            .clickable { finish() }
+                            .padding(horizontal = 18.dp, vertical = 8.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Check, contentDescription = null, tint = bg, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.save), color = bg, fontWeight = FontWeight.Bold)
+                        }
+                    }
                     if (initial.id.isNotBlank()) {
                         if (isOwner) {
                             IconButton(onClick = { confirmDelete = true }) {
@@ -440,6 +473,24 @@ fun EditMemoScreen(
                     }
 
                     if (ringMe) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { soundSheet = true }
+                                .padding(vertical = 8.dp),
+                        ) {
+                            Text(stringResource(R.string.sound_label), color = ink)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                soundLabel,
+                                color = ink,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.snooze_default), color = ink)
                             Box {
@@ -514,6 +565,18 @@ fun EditMemoScreen(
                 }
             } else {
                 null
+            },
+        )
+    }
+
+    if (soundSheet) {
+        SoundPickerSheet(
+            current = soundUriNow,
+            allowDefault = true,
+            onDismiss = { soundSheet = false },
+            onPick = { uri, name ->
+                soundChoice = SoundChoice(uri, name)
+                soundSheet = false
             },
         )
     }
@@ -644,6 +707,6 @@ fun Avatar(email: String, ink: Color, bg: Color, size: Int = 32) {
             .background(ink)
             .border(2.dp, bg, CircleShape),
     ) {
-        Text(initialOf(email), color = bg, fontWeight = FontWeight.Bold, fontSize = (size * 0.45f).sp)
+        Text(initialOf(email), color = bg, fontWeight = FontWeight.Bold, fontSize = (size * 0.38f).sp, maxLines = 1)
     }
 }

@@ -5,6 +5,8 @@ plugins {
     id("com.google.gms.google-services")
 }
 
+/** The version people see. Raise the middle number for new features, the last one for fixes. */
+val appVersion = "0.4.0"
 val buildNumber = (System.getenv("VERSION_CODE") ?: "1").toInt()
 val keystorePath: String? = System.getenv("KEYSTORE_PATH")
 
@@ -17,7 +19,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = buildNumber
-        versionName = "0.1.$buildNumber"
+        versionName = appVersion
     }
 
     signingConfigs {

@@ -34,14 +34,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -58,7 +61,7 @@ private val SNOOZE_OPTIONS = listOf(5, 10, 15, 30, 60)
 fun SettingsScreen(
     email: String,
     settings: UserSettings,
-    currentVersion: Long,
+    versionName: String,
     onCheckUpdate: (((Boolean?) -> Unit)) -> Unit,
     onSave: (UserSettings) -> Unit,
     onBack: () -> Unit,
@@ -67,23 +70,12 @@ fun SettingsScreen(
     var timeDialog by remember { mutableStateOf(false) }
     var language by remember { mutableStateOf(LocaleHelper.get(ctx)) }
     var soundName by remember { mutableStateOf(Notifications.soundName(ctx)) }
-    val soundPickerTitle = stringResource(R.string.settings_sound)
-    val soundPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            val data = result.data
-            val uri: Uri? = if (data == null) {
-                null
-            } else if (Build.VERSION.SDK_INT >= 33) {
-                data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
-            }
-            if (uri != null) {
-                Notifications.setSound(ctx, uri)
-                soundName = Notifications.soundName(ctx)
-            }
-        }
+    var soundSheet by remember { mutableStateOf(false) }
+    var previewing by remember { mutableStateOf(false) }
+    var vibrate by remember { mutableStateOf(Notifications.vibrate(ctx)) }
+
+    DisposableEffect(Unit) {
+        onDispose { SoundPreview.stop() }
     }
 
     BackHandler { onBack() }
@@ -164,47 +156,48 @@ fun SettingsScreen(
                 title = stringResource(R.string.settings_sound),
                 value = soundName.ifBlank { stringResource(R.string.settings_sound_default) },
                 onClick = {
-                    val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
-                        .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
-                        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-                        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                        .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Notifications.soundUri(ctx))
-                        .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, soundPickerTitle)
-                    try {
-                        soundPicker.launch(intent)
-                    } catch (e: Exception) {
-                        // No sound picker on this phone.
-                    }
+                    SoundPreview.stop()
+                    previewing = false
+                    soundSheet = true
                 },
             )
 
             SettingRow(
-                title = stringResource(R.string.settings_vibration),
-                value = stringResource(R.string.settings_vibration_desc),
+                title = stringResource(if (previewing) R.string.preview_stop else R.string.preview_play),
+                value = stringResource(R.string.preview_desc),
                 onClick = {
-                    try {
-                        ctx.startActivity(
-                            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                                .putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
-                                .putExtra(Settings.EXTRA_CHANNEL_ID, Notifications.channelId(ctx)),
-                        )
-                    } catch (e: Exception) {
-                        // Settings screen not available.
+                    if (previewing) {
+                        SoundPreview.stop()
+                        previewing = false
+                    } else {
+                        SoundPreview.play(ctx, Notifications.soundUri(ctx)) { previewing = false }
+                        previewing = true
                     }
                 },
             )
 
-            val testTitle = stringResource(R.string.test_title)
-            val testBody = stringResource(R.string.test_body)
-            val testToast = stringResource(R.string.test_scheduled)
-            SettingRow(
-                title = stringResource(R.string.settings_test),
-                value = stringResource(R.string.settings_test_desc),
-                onClick = {
-                    AlarmScheduler.scheduleTest(ctx, testTitle, testBody, settings.defaultSnooze)
-                    Toast.makeText(ctx, testToast, Toast.LENGTH_SHORT).show()
-                },
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.settings_vibration), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(R.string.settings_vibration_desc),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = vibrate,
+                    onCheckedChange = {
+                        vibrate = it
+                        Notifications.setVibrate(ctx, it)
+                    },
+                )
+            }
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             SectionTitle(stringResource(R.string.settings_about))
@@ -212,7 +205,7 @@ fun SettingsScreen(
             val msgLatest = stringResource(R.string.update_none)
             val msgFailed = stringResource(R.string.update_check_failed)
             SettingRow(
-                title = stringResource(R.string.settings_version, currentVersion.toInt()),
+                title = stringResource(R.string.settings_version, versionName),
                 value = stringResource(R.string.settings_check_update),
                 onClick = {
                     onCheckUpdate { result ->
@@ -230,6 +223,18 @@ fun SettingsScreen(
             SectionTitle(stringResource(R.string.settings_account))
             SettingRow(title = email, value = null, onClick = null)
         }
+    }
+
+    if (soundSheet) {
+        SoundPickerSheet(
+            current = Notifications.soundUri(ctx),
+            onDismiss = { soundSheet = false },
+            onPick = { uri, name ->
+                if (uri != null) Notifications.setSound(ctx, uri, name)
+                soundName = Notifications.soundName(ctx)
+                soundSheet = false
+            },
+        )
     }
 
     if (timeDialog) {

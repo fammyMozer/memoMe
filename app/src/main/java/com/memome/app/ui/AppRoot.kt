@@ -37,7 +37,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.memome.app.R
+import com.memome.app.alarm.Notifications
 import com.memome.app.auth.AuthHelper
+import com.memome.app.update.Updater
 import kotlinx.coroutines.launch
 
 @Composable
@@ -62,7 +64,7 @@ fun AppRoot(vm: MemoViewModel) {
         SettingsScreen(
             email = currentUser.email ?: "",
             settings = settings,
-            currentVersion = update.current,
+            versionName = remember { Updater.versionName(ctx) },
             onCheckUpdate = { onResult -> vm.checkForUpdate(onResult) },
             onSave = { vm.saveSettings(it) },
             onBack = { vm.closeSettings() },
@@ -73,8 +75,11 @@ fun AppRoot(vm: MemoViewModel) {
             settings = settings,
             myEmail = currentUser.email ?: "",
             myUid = currentUser.uid,
-            onClose = { result ->
-                if (result != null) vm.save(result)
+            onClose = { result, sound ->
+                val id = if (result != null) vm.save(result) else memo.id
+                if (sound != null && !id.isNullOrBlank()) {
+                    Notifications.setMemoSound(ctx, id, sound.uri, sound.name)
+                }
                 vm.closeEditor()
             },
             onDelete = { toDelete ->
@@ -89,6 +94,7 @@ fun AppRoot(vm: MemoViewModel) {
     } else {
         MemoListScreen(
             email = currentUser.email ?: "",
+            name = currentUser.displayName,
             memos = memos,
             onOpen = { vm.open(it) },
             onNew = { type -> vm.newMemo(type) },
@@ -124,7 +130,7 @@ fun SignInScreen() {
                 modifier = Modifier
                     .size(120.dp)
                     .clip(RoundedCornerShape(32.dp))
-                    .background(Color(0xFFF5BF48)),
+                    .background(Color(0xFFE2475B)),
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
