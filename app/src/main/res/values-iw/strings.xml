@@ -7,7 +7,7 @@
 
     <string name="new_note">פתק</string>
     <string name="new_list">רשימה</string>
-    <string name="empty_list">עדיין אין כאן כלום. לחצו על פתק או רשימה כדי להתחיל.</string>
+    <string name="empty_list">לחצו על פתק או רשימה למטה כדי ליצור את הפתק הראשון.</string>
     <string name="more_items">ועוד %1$d</string>
 
     <string name="title_hint">כותרת</string>
@@ -93,4 +93,24 @@
     <string name="settings_sound_default">צליל השעון המעורר של הטלפון</string>
     <string name="settings_vibration">רטט והגדרות נוספות</string>
     <string name="settings_vibration_desc">רטט, עוצמה ומצב נא לא להפריע, בהגדרות של אנדרואיד</string>
+    <string name="today">היום</string>
+    <string name="tomorrow">מחר</string>
+    <string name="yesterday">אתמול</string>
+    <string name="pick_date">לוח שנה</string>
+    <string name="starting_short">החל מ%1$s</string>
+    <string name="color">צבע</string>
+    <string name="share">שיתוף</string>
+    <string name="leave_memo">עזיבה</string>
+    <string name="leave_confirm">להפסיק לראות את הפתק? הוא יישאר אצל כל השאר.</string>
+    <string name="remind_me">תזכיר גם לי</string>
+    <string name="remind_me_on">התזכורת מצלצלת אצלך</string>
+    <string name="remind_me_off">הפתק מופיע אצלך, אבל הטלפון שלך לא יצלצל</string>
+    <string name="shared_with">משותף עם</string>
+    <string name="shared_hint">כל אחד מחליט בעצמו אם התזכורת תצלצל אצלו.</string>
+    <string name="share_title">שיתוף עם המשפחה</string>
+    <string name="share_explain">כתבו את כתובת הג׳ימייל של בן המשפחה. הוא יראה את הפתק, אבל התזכורת לא תצלצל אצלו אלא אם יפעיל אותה.</string>
+    <string name="share_invalid">יש להזין כתובת מייל תקינה</string>
+    <string name="share_add">הוספה</string>
+    <string name="reminders_today">%1$d תזכורות היום</string>
+    <string name="empty_title">עדיין אין מה לזכור</string>
 </resources>

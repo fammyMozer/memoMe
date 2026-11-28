@@ -13,38 +13,38 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.memome.app.R
@@ -54,15 +54,32 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
+import java.time.format.TextStyle
 import java.util.Locale
 
 private const val FREQ_NONE = "none"
 private val QUICK_TIMES = listOf(7 to 0, 8 to 0, 12 to 0, 16 to 0, 18 to 0, 20 to 0, 21 to 0)
-private val QUICK_MINUTES = listOf(0, 15, 30, 45)
+
+/** A rounded "pill" chip used across the reminder sheet. */
+@Composable
+fun Pill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val bg = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLowest
+    val fg = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(bg)
+            .border(1.dp, if (selected) Color.Transparent else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = fg, fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+    }
+}
 
 /**
- * Picks a date, a 24-hour time and (optionally) a repeat rule.
+ * Bottom sheet for picking a date, a 24-hour time and (optionally) a repeat rule.
  * [onConfirm] gets the next ring time and the rule (null for a one-time reminder).
  */
 @Composable
@@ -76,79 +93,138 @@ fun ReminderDialog(
 ) {
     val ctx = LocalContext.current
     val zone = ZoneId.systemDefault()
-    val startDateTime = Instant.ofEpochMilli(initialRepeat?.anchor ?: initialTime).atZone(zone).toLocalDateTime()
+    val start = Instant.ofEpochMilli(initialRepeat?.anchor ?: initialTime).atZone(zone).toLocalDateTime()
+    val today = LocalDate.now(zone)
 
-    var date by remember { mutableStateOf(startDateTime.toLocalDate()) }
-    var hourText by remember { mutableStateOf(twoDigits(startDateTime.hour)) }
-    var minuteText by remember { mutableStateOf(twoDigits(startDateTime.minute)) }
+    var date by remember { mutableStateOf(start.toLocalDate()) }
+    var hour by remember { mutableStateOf(start.hour) }
+    var minute by remember { mutableStateOf(start.minute - start.minute % 5) }
     var freq by remember { mutableStateOf(initialRepeat?.freq ?: FREQ_NONE) }
     var interval by remember { mutableStateOf(initialRepeat?.interval ?: 1) }
-    var days by remember { mutableStateOf(initialRepeat?.weekDays() ?: setOf(date.dayOfWeek.value)) }
-    var showError by remember { mutableStateOf(false) }
+    var days by remember { mutableStateOf(initialRepeat?.weekDays() ?: setOf(start.dayOfWeek.value)) }
 
-    val hour = hourText.toIntOrNull()
-    val minute = minuteText.toIntOrNull()
-    val timeValid = hour != null && hour in 0..23 && minute != null && minute in 0..59
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    fun anchorMillis(): Long =
+        date.atTime(LocalTime.of(hour, minute)).atZone(zone).toInstant().toEpochMilli()
 
     fun buildRule(): RepeatRule? {
-        if (freq == FREQ_NONE || !timeValid) return null
-        val anchor = date.atTime(LocalTime.of(hour ?: 0, minute ?: 0)).atZone(zone).toInstant().toEpochMilli()
+        if (freq == FREQ_NONE) return null
         return RepeatRule(
             freq = freq,
             interval = interval,
             days = if (freq == RepeatRule.WEEKLY) days.sorted() else emptyList(),
-            anchor = anchor,
+            anchor = anchorMillis(),
         )
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.reminder_title)) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                // Date
-                Text(
-                    stringResource(if (freq == FREQ_NONE) R.string.date_label else R.string.start_date_label),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                Spacer(Modifier.height(4.dp))
-                OutlinedButton(
-                    onClick = {
-                        pickDate(ctx, date) { picked ->
-                            if (freq == RepeatRule.WEEKLY && days == setOf(date.dayOfWeek.value)) {
-                                days = setOf(picked.dayOfWeek.value)
-                            }
-                            date = picked
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault())))
-                }
+    fun changeDate(picked: LocalDate) {
+        if (freq == RepeatRule.WEEKLY && days == setOf(date.dayOfWeek.value)) {
+            days = setOf(picked.dayOfWeek.value)
+        }
+        date = picked
+    }
 
-                // Time (always left-to-right: HH:MM)
-                Spacer(Modifier.height(16.dp))
-                Text(stringResource(R.string.time_label), style = MaterialTheme.typography.labelLarge)
-                Spacer(Modifier.height(4.dp))
-                TimeInputSection(
-                    hourText = hourText,
-                    minuteText = minuteText,
-                    onHour = { hourText = it; showError = false },
-                    onMinute = { minuteText = it; showError = false },
-                )
-                if (showError && !timeValid) {
-                    Text(
-                        stringResource(R.string.time_invalid),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.background,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .navigationBarsPadding(),
+        ) {
+            // Header: chosen day in words
+            Text(
+                text = friendlyDay(date) + " · " + date.format(DateTimeFormatter.ofPattern("d.M.yyyy")),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+
+            TimeWheels(hour = hour, minute = minute, onHour = { hour = it }, onMinute = { minute = it })
+
+            Spacer(Modifier.height(10.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+            ) {
+                for ((h, m) in QUICK_TIMES) {
+                    Pill(
+                        text = twoDigits(h) + ":" + twoDigits(m),
+                        selected = hour == h && minute == m,
+                        onClick = {
+                            hour = h
+                            minute = m
+                        },
                     )
                 }
+            }
 
-                if (allowRepeat) {
-                    // Repeat
-                    Spacer(Modifier.height(16.dp))
-                    Text(stringResource(R.string.repeat_label), style = MaterialTheme.typography.labelLarge)
-                    Spacer(Modifier.height(4.dp))
+            // Date
+            Spacer(Modifier.height(18.dp))
+            SectionLabel(stringResource(if (freq == FREQ_NONE) R.string.date_label else R.string.start_date_label))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+            ) {
+                for (offset in 0L..6L) {
+                    val d = today.plusDays(offset)
+                    val label = when (offset) {
+                        0L -> stringResource(R.string.today)
+                        1L -> stringResource(R.string.tomorrow)
+                        else -> d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
+                    }
+                    Pill(text = label, selected = date == d, onClick = { changeDate(d) })
+                }
+                val outside = date.isBefore(today) || date.isAfter(today.plusDays(6))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (outside) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLowest)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))
+                        .clickable { pickDate(ctx, date) { changeDate(it) } }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Filled.DateRange,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = if (outside) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            if (outside) date.format(DateTimeFormatter.ofPattern("d.M")) else stringResource(R.string.pick_date),
+                            fontSize = 14.sp,
+                            color = if (outside) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+
+            // Repeat
+            if (allowRepeat) {
+                Spacer(Modifier.height(18.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .padding(14.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.repeat_label), fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.height(10.dp))
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -161,42 +237,46 @@ fun ReminderDialog(
                             RepeatRule.YEARLY to R.string.freq_year,
                         )
                         for ((value, label) in options) {
-                            FilterChip(
+                            Pill(
+                                text = stringResource(label),
                                 selected = freq == value,
                                 onClick = {
                                     freq = value
-                                    if (value == RepeatRule.WEEKLY && days.isEmpty()) {
-                                        days = setOf(date.dayOfWeek.value)
-                                    }
+                                    if (value == RepeatRule.WEEKLY && days.isEmpty()) days = setOf(date.dayOfWeek.value)
                                 },
-                                label = { Text(stringResource(label)) },
                             )
                         }
                     }
 
                     if (freq != FREQ_NONE) {
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(12.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.every_label))
-                            TextButton(onClick = { if (interval > 1) interval-- }) {
-                                Text("−", fontSize = 22.sp)
+                            Text(stringResource(R.string.every_label), fontSize = 16.sp)
+                            Spacer(Modifier.width(8.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerLowest),
+                            ) {
+                                StepButton("−") { if (interval > 1) interval-- }
+                                Text(
+                                    interval.toString(),
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.width(30.dp),
+                                )
+                                StepButton("+") { if (interval < 99) interval++ }
                             }
-                            Text(
-                                interval.toString(),
-                                style = MaterialTheme.typography.titleMedium,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.width(32.dp),
-                            )
-                            TextButton(onClick = { if (interval < 99) interval++ }) {
-                                Text("+", fontSize = 22.sp)
-                            }
-                            Text(unitLabel(freq, interval))
+                            Spacer(Modifier.width(8.dp))
+                            Text(unitLabel(freq, interval), fontSize = 16.sp)
                         }
 
                         if (freq == RepeatRule.WEEKLY) {
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(12.dp))
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 for (day in WEEK_ORDER) {
@@ -204,12 +284,12 @@ fun ReminderDialog(
                                     Box(
                                         contentAlignment = Alignment.Center,
                                         modifier = Modifier
-                                            .size(36.dp)
+                                            .size(38.dp)
+                                            .clip(CircleShape)
                                             .background(
-                                                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                                                CircleShape,
+                                                if (selected) MaterialTheme.colorScheme.primary
+                                                else MaterialTheme.colorScheme.surfaceContainerLowest,
                                             )
-                                            .border(1.dp, MaterialTheme.colorScheme.primary, CircleShape)
                                             .clickable {
                                                 val updated = if (selected) days - day.value else days + day.value
                                                 if (updated.isNotEmpty()) days = updated
@@ -217,8 +297,9 @@ fun ReminderDialog(
                                     ) {
                                         Text(
                                             dayName(day, short = true),
-                                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
-                                            style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 13.sp),
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                         )
                                     }
                                 }
@@ -227,109 +308,67 @@ fun ReminderDialog(
 
                         val preview = buildRule()
                         if (preview != null) {
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(12.dp))
                             Text(
-                                repeatSummary(preview),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.primary,
+                                repeatSummary(preview) + " · " + stringResource(R.string.starting_short, friendlyDay(date)),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 14.sp,
                             )
                         }
                     }
                 }
-
-                if (onRemove != null) {
-                    Spacer(Modifier.height(12.dp))
-                    TextButton(onClick = onRemove) {
-                        Text(stringResource(R.string.remove_reminder), color = MaterialTheme.colorScheme.error)
-                    }
-                }
             }
-        },
-        confirmButton = {
-            TextButton(
+
+            Spacer(Modifier.height(20.dp))
+            Button(
                 onClick = {
-                    if (!timeValid) {
-                        showError = true
+                    val anchor = anchorMillis()
+                    val rule = buildRule()
+                    if (rule == null) {
+                        onConfirm(anchor, null)
                     } else {
-                        val anchor = date.atTime(LocalTime.of(hour ?: 0, minute ?: 0))
-                            .atZone(zone).toInstant().toEpochMilli()
-                        val rule = buildRule()
-                        if (rule == null) {
-                            onConfirm(anchor, null)
-                        } else {
-                            val first = rule.nextAfter(maxOf(System.currentTimeMillis(), anchor - 1)) ?: anchor
-                            onConfirm(first, rule)
-                        }
+                        val first = rule.nextAfter(maxOf(System.currentTimeMillis(), anchor - 1)) ?: anchor
+                        onConfirm(first, rule)
                     }
                 },
-            ) { Text(stringResource(R.string.save)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-        },
-    )
-}
-
-/** HH:MM fields (24-hour) with quick-pick chips. Always laid out left-to-right. */
-@Composable
-fun TimeInputSection(
-    hourText: String,
-    minuteText: String,
-    onHour: (String) -> Unit,
-    onMinute: (String) -> Unit,
-) {
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Column {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
             ) {
-                TimeField(value = hourText, onChange = onHour)
-                Text(
-                    ":",
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                )
-                TimeField(value = minuteText, onChange = onMinute)
+                Text(stringResource(R.string.save), fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
-            Spacer(Modifier.height(8.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-            ) {
-                for ((h, m) in QUICK_TIMES) {
-                    SuggestionChip(
-                        onClick = {
-                            onHour(twoDigits(h))
-                            onMinute(twoDigits(m))
-                        },
-                        label = { Text(twoDigits(h) + ":" + twoDigits(m)) },
-                    )
+            if (onRemove != null) {
+                TextButton(onClick = onRemove, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.remove_reminder), color = MaterialTheme.colorScheme.error)
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (m in QUICK_MINUTES) {
-                    SuggestionChip(
-                        onClick = { onMinute(twoDigits(m)) },
-                        label = { Text(":" + twoDigits(m)) },
-                    )
-                }
-            }
+            Spacer(Modifier.height(12.dp))
         }
     }
 }
 
 @Composable
-private fun TimeField(value: String, onChange: (String) -> Unit) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = { v -> onChange(v.filter { it.isDigit() }.take(2)) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        textStyle = MaterialTheme.typography.headlineMedium.copy(textAlign = TextAlign.Center),
-        modifier = Modifier.width(88.dp),
+fun SectionLabel(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = 8.dp),
     )
+}
+
+@Composable
+private fun StepButton(symbol: String, onClick: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .clickable { onClick() },
+    ) {
+        Text(symbol, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+    }
 }
 
 @Composable

@@ -115,27 +115,41 @@ object AlarmScheduler {
         }
     }
 
-    /** Match the alarms on this phone to the memos in the cloud. */
-    fun sync(ctx: Context, memos: List<Memo>) {
+    /**
+     * Match the alarms on this phone to the memos in the cloud.
+     * Only reminders that this user chose to get ([Memo.ringsFor]) ring on this phone.
+     */
+    fun sync(ctx: Context, memos: List<Memo>, email: String, uid: String) {
         val existing = AlarmStore.all(ctx)
         val now = System.currentTimeMillis()
-        val byId = memos.associateBy { it.id }
+
+        // Repeating reminders whose time passed (phone was off, etc.) move on to the next time.
+        val current = memos.map { memo ->
+            val at = memo.reminderAt
+            val rule = memo.repeat
+            if (at != null && rule != null && at <= now) {
+                val next = rule.nextAfter(now)
+                if (next != null) {
+                    setReminderInCloud(memo.id, next)
+                    memo.copy(reminderAt = next)
+                } else {
+                    memo
+                }
+            } else {
+                memo
+            }
+        }
+
+        val mine = current.filter { it.reminderAt != null && it.ringsFor(email, uid) }.associateBy { it.id }
 
         for ((key, entry) in existing) {
             if (entry.memoId == TEST_ID) continue
-            val memo = byId[entry.memoId]
-            if (memo == null || memo.reminderAt == null) cancelSlot(ctx, key)
+            if (!mine.containsKey(entry.memoId)) cancelSlot(ctx, key)
         }
 
-        for (memo in memos) {
-            var target = memo.reminderAt ?: continue
+        for (memo in mine.values) {
+            val target = memo.reminderAt ?: continue
             val rule = memo.repeat
-            if (rule != null && target <= now) {
-                // A repeating reminder whose time passed (phone was off, etc.): move on to the next one.
-                val next = rule.nextAfter(now) ?: continue
-                target = next
-                setReminderInCloud(memo.id, next)
-            }
             val body = memo.reminderBody()
 
             val scheduled = existing[memo.id]

@@ -12,13 +12,17 @@ data class ChecklistItem(
 data class Memo(
     val id: String = "",
     val ownerUid: String = "",
+    val ownerEmail: String = "",
     val members: List<String> = emptyList(),
     val type: String = TYPE_NOTE,
     val title: String = "",
     val text: String = "",
     val items: List<ChecklistItem> = emptyList(),
+    val color: String = "default",
     val reminderAt: Long? = null,
     val repeat: RepeatRule? = null,
+    /** Emails of the people whose phones ring for this reminder. Null in memos saved before sharing existed. */
+    val ringFor: List<String>? = null,
     val snoozeMinutes: Int = DEFAULT_SNOOZE,
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
@@ -28,6 +32,18 @@ data class Memo(
 
     fun isBlank(): Boolean =
         title.isBlank() && text.isBlank() && items.all { it.text.isBlank() }
+
+    fun isOwner(uid: String): Boolean = ownerUid.isBlank() || ownerUid == uid
+
+    /** Whether the reminder should ring on the phone of this user. */
+    fun ringsFor(email: String, uid: String): Boolean {
+        val list = ringFor ?: return ownerUid == uid
+        return list.any { it.equals(email, ignoreCase = true) }
+    }
+
+    /** Other people this memo is shared with (everyone but [myEmail]). */
+    fun others(myEmail: String): List<String> =
+        members.filter { !it.equals(myEmail, ignoreCase = true) }
 
     /** Short text shown in the reminder notification. */
     fun reminderBody(): String =
@@ -40,13 +56,16 @@ data class Memo(
     fun toMap(): Map<String, Any?> {
         val map = HashMap<String, Any?>()
         map["ownerUid"] = ownerUid
+        map["ownerEmail"] = ownerEmail
         map["members"] = members
         map["type"] = type
         map["title"] = title
         map["text"] = text
         map["items"] = items.map { mapOf("id" to it.id, "text" to it.text, "done" to it.done) }
+        map["color"] = color
         map["reminderAt"] = reminderAt
         map["repeat"] = repeat?.toMap()
+        map["ringFor"] = ringFor
         map["snoozeMinutes"] = snoozeMinutes
         map["createdAt"] = createdAt
         map["updatedAt"] = updatedAt
@@ -73,16 +92,20 @@ data class Memo(
                 }
             }
             val members = (doc.get("members") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+            val ringFor = (doc.get("ringFor") as? List<*>)?.filterIsInstance<String>()
             return Memo(
                 id = doc.id,
                 ownerUid = doc.getString("ownerUid") ?: "",
+                ownerEmail = doc.getString("ownerEmail") ?: "",
                 members = members,
                 type = doc.getString("type") ?: TYPE_NOTE,
                 title = doc.getString("title") ?: "",
                 text = doc.getString("text") ?: "",
                 items = items,
+                color = doc.getString("color") ?: "default",
                 reminderAt = doc.getLong("reminderAt"),
                 repeat = RepeatRule.fromMap(doc.get("repeat") as? Map<*, *>),
+                ringFor = ringFor,
                 snoozeMinutes = (doc.getLong("snoozeMinutes") ?: DEFAULT_SNOOZE.toLong()).toInt(),
                 createdAt = doc.getLong("createdAt") ?: 0L,
                 updatedAt = doc.getLong("updatedAt") ?: 0L,

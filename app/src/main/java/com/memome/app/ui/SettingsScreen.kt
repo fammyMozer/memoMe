@@ -233,27 +233,18 @@ fun SettingsScreen(
     }
 
     if (timeDialog) {
-        var hourText by remember { mutableStateOf(twoDigits(settings.defaultHour)) }
-        var minuteText by remember { mutableStateOf(twoDigits(settings.defaultMinute)) }
-        val h = hourText.toIntOrNull()
-        val m = minuteText.toIntOrNull()
-        val valid = h != null && h in 0..23 && m != null && m in 0..59
+        var h by remember { mutableStateOf(settings.defaultHour) }
+        var m by remember { mutableStateOf(settings.defaultMinute - settings.defaultMinute % 5) }
         AlertDialog(
             onDismissRequest = { timeDialog = false },
             title = { Text(stringResource(R.string.settings_default_time)) },
             text = {
-                TimeInputSection(
-                    hourText = hourText,
-                    minuteText = minuteText,
-                    onHour = { hourText = it },
-                    onMinute = { minuteText = it },
-                )
+                TimeWheels(hour = h, minute = m, onHour = { h = it }, onMinute = { m = it })
             },
             confirmButton = {
                 TextButton(
-                    enabled = valid,
                     onClick = {
-                        if (h != null && m != null) onSave(settings.copy(defaultHour = h, defaultMinute = m))
+                        onSave(settings.copy(defaultHour = h, defaultMinute = m))
                         timeDialog = false
                     },
                 ) { Text(stringResource(R.string.save)) }

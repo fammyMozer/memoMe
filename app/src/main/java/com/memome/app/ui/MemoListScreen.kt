@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 
 package com.memome.app.ui
 
@@ -12,6 +12,10 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,32 +25,35 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,6 +62,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -62,11 +71,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.memome.app.R
 import com.memome.app.model.Memo
+import com.memome.app.ui.theme.background
+import com.memome.app.ui.theme.memoColor
+import com.memome.app.ui.theme.text
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 fun MemoListScreen(
@@ -81,15 +98,80 @@ fun MemoListScreen(
     onSignOut: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    val today = LocalDate.now(ZoneId.systemDefault())
+    val zone = ZoneId.systemDefault()
+    val todayCount = memos.count { m ->
+        val at = m.reminderAt
+        at != null && java.time.Instant.ofEpochMilli(at).atZone(zone).toLocalDate() == today
+    }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold) },
-                actions = {
+        containerColor = MaterialTheme.colorScheme.background,
+        floatingActionButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                NewButton(
+                    label = stringResource(R.string.new_list),
+                    icon = { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                    container = MaterialTheme.colorScheme.primaryContainer,
+                    content = MaterialTheme.colorScheme.onPrimaryContainer,
+                    onClick = { onNew(Memo.TYPE_LIST) },
+                )
+                NewButton(
+                    label = stringResource(R.string.new_note),
+                    icon = { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                    container = MaterialTheme.colorScheme.primary,
+                    content = MaterialTheme.colorScheme.onPrimary,
+                    onClick = { onNew(Memo.TYPE_NOTE) },
+                )
+            }
+        },
+    ) { padding ->
+        LazyVerticalStaggeredGrid(
+            columns = StaggeredGridCells.Fixed(2),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 120.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalItemSpacing = 10.dp,
+        ) {
+            item(span = StaggeredGridItemSpan.FullLine) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 6.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.app_name),
+                            fontSize = 34.sp,
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                        val dateText = today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()))
+                        val countText = if (todayCount > 0) " · " + stringResource(R.string.reminders_today, todayCount) else ""
+                        Text(
+                            dateText + countText,
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Box {
-                        IconButton(onClick = { menuOpen = true }) {
-                            Icon(Icons.Filled.AccountCircle, contentDescription = null)
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer)
+                                .clickable { menuOpen = true },
+                        ) {
+                            Text(
+                                initialOf(email),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(text = { Text(email) }, onClick = {}, enabled = false)
@@ -109,53 +191,57 @@ fun MemoListScreen(
                             )
                         }
                     }
-                },
-            )
-        },
-        floatingActionButton = {
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                ExtendedFloatingActionButton(
-                    onClick = { onNew(Memo.TYPE_LIST) },
-                    icon = { Icon(Icons.Filled.Check, contentDescription = null) },
-                    text = { Text(stringResource(R.string.new_list)) },
-                )
-                ExtendedFloatingActionButton(
-                    onClick = { onNew(Memo.TYPE_NOTE) },
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text(stringResource(R.string.new_note)) },
-                )
-            }
-        },
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 180.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (update.available) {
-                item { UpdateBanner(update, onUpdate) }
-            }
-            item { PermissionBanners() }
-            if (memos.isEmpty()) {
-                item {
-                    Text(
-                        text = stringResource(R.string.empty_list),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(32.dp),
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
+
+            if (update.available) {
+                item(span = StaggeredGridItemSpan.FullLine) { UpdateBanner(update, onUpdate) }
+            }
+            item(span = StaggeredGridItemSpan.FullLine) { PermissionBanners() }
+
+            if (memos.isEmpty()) {
+                item(span = StaggeredGridItemSpan.FullLine) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 60.dp, start = 32.dp, end = 32.dp),
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(96.dp)
+                                .clip(RoundedCornerShape(28.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                        ) {
+                            Icon(
+                                Icons.Filled.Notifications,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(48.dp),
+                            )
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            stringResource(R.string.empty_title),
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            stringResource(R.string.empty_list),
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
             items(memos, key = { it.id }) { memo ->
                 MemoCard(
                     memo = memo,
+                    myEmail = email,
                     onClick = { onOpen(memo) },
                     onToggleItem = { itemId -> onToggleItem(memo, itemId) },
                 )
@@ -165,54 +251,127 @@ fun MemoListScreen(
 }
 
 @Composable
-private fun MemoCard(memo: Memo, onClick: () -> Unit, onToggleItem: (String) -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            if (memo.title.isNotBlank()) {
-                Text(
-                    text = memo.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            if (memo.isList) {
-                for (item in memo.items.take(6)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = item.done, onCheckedChange = { onToggleItem(item.id) })
-                        Text(
-                            text = item.text,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                textDecoration = if (item.done) TextDecoration.LineThrough else TextDecoration.None,
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+private fun NewButton(
+    label: String,
+    icon: @Composable () -> Unit,
+    container: Color,
+    content: Color,
+    onClick: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(container)
+            .clickable { onClick() }
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides content,
+        ) {
+            icon()
+            Spacer(Modifier.width(8.dp))
+            Text(label, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = content)
+        }
+    }
+}
+
+@Composable
+private fun MemoCard(memo: Memo, myEmail: String, onClick: () -> Unit, onToggleItem: (String) -> Unit) {
+    val color = memoColor(memo.color)
+    val bg = color.background()
+    val ink = color.text()
+    val isPlain = memo.color == "default"
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(bg)
+            .then(
+                if (isPlain) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(22.dp)) else Modifier,
+            )
+            .clickable { onClick() }
+            .padding(14.dp),
+    ) {
+        if (memo.title.isNotBlank()) {
+            Text(memo.title, color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, lineHeight = 22.sp)
+            Spacer(Modifier.height(4.dp))
+        }
+        if (memo.isList) {
+            for (item in memo.items.take(6)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onToggleItem(item.id) }
+                        .padding(vertical = 3.dp),
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(if (item.done) ink else Color.Transparent)
+                            .border(1.5.dp, ink.copy(alpha = 0.7f), RoundedCornerShape(5.dp)),
+                    ) {
+                        if (item.done) Icon(Icons.Filled.Check, contentDescription = null, tint = bg, modifier = Modifier.size(14.dp))
                     }
-                }
-                if (memo.items.size > 6) {
+                    Spacer(Modifier.width(8.dp))
                     Text(
-                        text = stringResource(R.string.more_items, memo.items.size - 6),
-                        style = MaterialTheme.typography.bodySmall,
+                        item.text,
+                        color = if (item.done) ink.copy(alpha = 0.5f) else ink,
+                        fontSize = 14.sp,
+                        textDecoration = if (item.done) TextDecoration.LineThrough else TextDecoration.None,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-            } else if (memo.text.isNotBlank()) {
-                if (memo.title.isNotBlank()) Spacer(Modifier.height(4.dp))
-                Text(
-                    text = memo.text,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 8,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
-            val reminder = memo.reminderAt
-            if (reminder != null) {
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Notifications, contentDescription = null, modifier = Modifier.size(16.dp))
+            if (memo.items.size > 6) {
+                Text(stringResource(R.string.more_items, memo.items.size - 6), color = ink.copy(alpha = 0.7f), fontSize = 13.sp)
+            }
+        } else if (memo.text.isNotBlank()) {
+            Text(
+                memo.text,
+                color = ink.copy(alpha = 0.85f),
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                maxLines = 10,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        val reminder = memo.reminderAt
+        val others = memo.others(myEmail)
+        if (reminder != null || others.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+        }
+        if (reminder != null) {
+            val mine = memo.ringFor == null || memo.ringFor.any { it.equals(myEmail, ignoreCase = true) }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (mine) ink else ink.copy(alpha = 0.12f))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+            ) {
+                val pillText = if (mine) bg else ink
+                Icon(Icons.Filled.Notifications, contentDescription = null, tint = pillText, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(friendlyTime(reminder), color = pillText, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                if (memo.repeat != null) {
                     Spacer(Modifier.width(4.dp))
-                    val rule = memo.repeat
-                    val label = if (rule != null) formatDateTime(reminder) + "  ·  " + repeatSummary(rule) else formatDateTime(reminder)
-                    Text(label, style = MaterialTheme.typography.labelMedium)
+                    Icon(Icons.Filled.Refresh, contentDescription = null, tint = pillText, modifier = Modifier.size(13.dp))
+                }
+            }
+        }
+        if (others.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Row {
+                others.take(4).forEachIndexed { index, person ->
+                    Box(modifier = Modifier.offset(x = (-8 * index).dp)) {
+                        Avatar(email = person, ink = ink, bg = bg, size = 26)
+                    }
                 }
             }
         }

@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import android.content.Context
 import androidx.lifecycle.viewModelScope
 import com.memome.app.update.Updater
+import com.memome.app.sync.SyncWorker
 
 /** State of the in-app update: newest version on GitHub and download progress. */
 data class UpdateState(
@@ -123,8 +124,9 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
                     .map { Memo.fromSnapshot(it) }
                     .sortedByDescending { it.updatedAt }
                 _memos.value = list
-                AlarmScheduler.sync(context(), list)
+                AlarmScheduler.sync(context(), list, email, u.uid)
             }
+        SyncWorker.schedule(context())
         settingsRegistration = db.collection("users").document(u.uid)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) return@addSnapshotListener
@@ -158,16 +160,23 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
         db.collection("users").document(u.uid).set(settings.toMap())
     }
 
+    fun myEmail(): String = auth.currentUser?.email ?: ""
+
     fun save(memo: Memo) {
         val u = auth.currentUser ?: return
         val email = u.email ?: return
         val now = System.currentTimeMillis()
         val collection = db.collection("memos")
         val ref = if (memo.id.isBlank()) collection.document() else collection.document(memo.id)
+        val ownerEmail = memo.ownerEmail.ifBlank { if (memo.ownerUid.isBlank() || memo.ownerUid == u.uid) email else "" }
+        val members = if (memo.members.isEmpty()) listOf(email) else memo.members
+        val ringFor = memo.ringFor ?: listOf(ownerEmail.ifBlank { email })
         val toSave = memo.copy(
             id = ref.id,
             ownerUid = memo.ownerUid.ifBlank { u.uid },
-            members = if (memo.members.isEmpty()) listOf(email) else memo.members,
+            ownerEmail = ownerEmail,
+            members = members,
+            ringFor = ringFor.filter { r -> members.any { it.equals(r, ignoreCase = true) } },
             createdAt = if (memo.createdAt == 0L) now else memo.createdAt,
             updatedAt = now,
         )
@@ -178,6 +187,20 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
         if (memo.id.isBlank()) return
         AlarmScheduler.cancel(context(), memo.id)
         db.collection("memos").document(memo.id).delete()
+    }
+
+    /** Removes me from a memo someone else shared with me. */
+    fun leave(memo: Memo) {
+        val email = myEmail()
+        if (memo.id.isBlank() || email.isBlank()) return
+        AlarmScheduler.cancel(context(), memo.id)
+        val members = memo.members.filter { !it.equals(email, ignoreCase = true) }
+        val ringFor = (memo.ringFor ?: emptyList()).filter { !it.equals(email, ignoreCase = true) }
+        db.collection("memos").document(memo.id).update(
+            "members", members,
+            "ringFor", ringFor,
+            "updatedAt", System.currentTimeMillis(),
+        )
     }
 
     fun toggleItem(memo: Memo, itemId: String) {

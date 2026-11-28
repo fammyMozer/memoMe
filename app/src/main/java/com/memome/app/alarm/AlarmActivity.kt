@@ -1,13 +1,24 @@
 package com.memome.app.alarm
 
-import android.os.Build
 import android.content.Context
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,15 +29,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,15 +43,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.memome.app.LocaleHelper
 import com.memome.app.R
-import com.memome.app.ui.durationLabel
 import com.memome.app.ui.ReminderDialog
+import com.memome.app.ui.durationLabel
+import com.memome.app.ui.theme.Brand
 import com.memome.app.ui.theme.MemoTheme
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 
 /** Full-screen "alarm clock" view that appears when a reminder rings. */
 class AlarmActivity : ComponentActivity() {
@@ -95,8 +110,39 @@ class AlarmActivity : ComponentActivity() {
 private fun AlarmScreen(entry: AlarmEntry, onDone: () -> Unit, onSnooze: (Long) -> Unit) {
     var customOpen by remember { mutableStateOf(false) }
     val others = listOf(5, 10, 30, 60, 180).filter { it != entry.snoozeMinutes }
+    val now = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    val transition = rememberInfiniteTransition(label = "bell")
+    val angle by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = 1400
+                0f at 0
+                -18f at 100
+                16f at 200
+                -12f at 300
+                8f at 400
+                0f at 500
+                0f at 1400
+            },
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "bellAngle",
+    )
+    val pulse by transition.animateFloat(
+        initialValue = 0.92f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(animation = tween(700), repeatMode = RepeatMode.Reverse),
+        label = "pulse",
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brand.Honey),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -106,82 +152,77 @@ private fun AlarmScreen(entry: AlarmEntry, onDone: () -> Unit, onSnooze: (Long) 
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Icon(
-                Icons.Filled.Notifications,
-                contentDescription = null,
-                modifier = Modifier.size(72.dp),
-                tint = MaterialTheme.colorScheme.primary,
-            )
+            Text(now, fontSize = 64.sp, fontWeight = FontWeight.Black, color = Brand.Ink)
             Spacer(Modifier.height(16.dp))
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size((110 * pulse).dp)
+                    .clip(CircleShape)
+                    .background(Brand.Ink),
+            ) {
+                Icon(
+                    Icons.Filled.Notifications,
+                    contentDescription = null,
+                    tint = Brand.Honey,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .rotate(angle),
+                )
+            }
+            Spacer(Modifier.height(24.dp))
             Text(
                 text = entry.title.ifBlank { stringResource(R.string.app_name) },
-                style = MaterialTheme.typography.headlineMedium,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+                color = Brand.Ink,
                 textAlign = TextAlign.Center,
+                lineHeight = 34.sp,
             )
             if (entry.body.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    text = entry.body,
-                    style = MaterialTheme.typography.bodyLarge,
-                    textAlign = TextAlign.Center,
-                )
+                Text(entry.body, fontSize = 17.sp, color = Brand.InkSoft, textAlign = TextAlign.Center)
             }
 
-            Spacer(Modifier.height(32.dp))
-            Button(
+            Spacer(Modifier.height(36.dp))
+            BigButton(
+                text = stringResource(R.string.action_done),
+                container = Brand.Ink,
+                content = Brand.Cream,
                 onClick = onDone,
-                modifier = Modifier.fillMaxWidth().height(64.dp),
-            ) {
-                Text(stringResource(R.string.action_done), style = MaterialTheme.typography.titleLarge)
-            }
-
-            Spacer(Modifier.height(28.dp))
-            Text(stringResource(R.string.alarm_snooze_title), style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
-            FilledTonalButton(
+            )
+            Spacer(Modifier.height(12.dp))
+            BigButton(
+                text = stringResource(R.string.action_snooze_n, entry.snoozeMinutes),
+                container = Color.White,
+                content = Brand.Ink,
                 onClick = { onSnooze(System.currentTimeMillis() + entry.snoozeMinutes * 60_000L) },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-            ) {
-                Text(durationLabel(entry.snoozeMinutes), style = MaterialTheme.typography.titleMedium)
-            }
+            )
 
+            Spacer(Modifier.height(20.dp))
+            Text(stringResource(R.string.alarm_snooze_title), color = Brand.InkSoft, fontSize = 14.sp)
+            Spacer(Modifier.height(8.dp))
             for (row in others.chunked(3)) {
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     for (minutes in row) {
-                        OutlinedButton(
-                            onClick = { onSnooze(System.currentTimeMillis() + minutes * 60_000L) },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(durationLabel(minutes))
+                        SmallChoice(text = durationLabel(minutes), modifier = Modifier.weight(1f)) {
+                            onSnooze(System.currentTimeMillis() + minutes * 60_000L)
                         }
                     }
                 }
+                Spacer(Modifier.height(8.dp))
             }
-
-            Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedButton(
-                    onClick = { onSnooze(System.currentTimeMillis() + 24 * 60 * 60_000L) },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(stringResource(R.string.snooze_tomorrow))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                SmallChoice(text = stringResource(R.string.snooze_tomorrow), modifier = Modifier.weight(1f)) {
+                    onSnooze(System.currentTimeMillis() + 24 * 60 * 60_000L)
                 }
-                OutlinedButton(
-                    onClick = { customOpen = true },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(stringResource(R.string.snooze_custom))
+                SmallChoice(text = stringResource(R.string.snooze_custom), modifier = Modifier.weight(1f)) {
+                    customOpen = true
                 }
             }
         }
     }
+
     if (customOpen) {
         ReminderDialog(
             initialTime = System.currentTimeMillis() + 60 * 60_000L,
@@ -193,5 +234,34 @@ private fun AlarmScreen(entry: AlarmEntry, onDone: () -> Unit, onSnooze: (Long) 
                 onSnooze(at)
             },
         )
+    }
+}
+
+@Composable
+private fun BigButton(text: String, container: Color, content: Color, onClick: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(container)
+            .clickable { onClick() },
+    ) {
+        Text(text, color = content, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun SmallChoice(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .height(46.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .border(1.5.dp, Brand.Ink.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+            .clickable { onClick() },
+    ) {
+        Text(text, color = Brand.Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     }
 }

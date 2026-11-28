@@ -8,7 +8,7 @@
 
     <string name="new_note">Note</string>
     <string name="new_list">List</string>
-    <string name="empty_list">No memos yet. Tap Note or List to create one.</string>
+    <string name="empty_list">Tap Note or List below to create your first memo.</string>
     <string name="more_items">+%1$d more</string>
 
     <string name="title_hint">Title</string>
@@ -94,4 +94,24 @@
     <string name="settings_sound_default">Default alarm sound</string>
     <string name="settings_vibration">Vibration and more</string>
     <string name="settings_vibration_desc">Vibration, volume and do-not-disturb, in Android settings</string>
+    <string name="today">Today</string>
+    <string name="tomorrow">Tomorrow</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="pick_date">Calendar</string>
+    <string name="starting_short">from %1$s</string>
+    <string name="color">Color</string>
+    <string name="share">Share</string>
+    <string name="leave_memo">Leave</string>
+    <string name="leave_confirm">Stop seeing this memo? It stays for everyone else.</string>
+    <string name="remind_me">Remind me too</string>
+    <string name="remind_me_on">This reminder rings on your phone</string>
+    <string name="remind_me_off">You see the memo, but your phone stays quiet</string>
+    <string name="shared_with">Shared with</string>
+    <string name="shared_hint">Each person decides if the reminder rings for them.</string>
+    <string name="share_title">Share with family</string>
+    <string name="share_explain">Enter their Google (Gmail) address. They will see this memo. The reminder will not ring for them unless they turn it on.</string>
+    <string name="share_invalid">Enter a valid email address</string>
+    <string name="share_add">Add</string>
+    <string name="reminders_today">%1$d reminders today</string>
+    <string name="empty_title">Nothing to remember yet</string>
 </resources>

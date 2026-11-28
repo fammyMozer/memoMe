@@ -71,12 +71,18 @@ fun AppRoot(vm: MemoViewModel) {
         EditMemoScreen(
             initial = memo,
             settings = settings,
+            myEmail = currentUser.email ?: "",
+            myUid = currentUser.uid,
             onClose = { result ->
                 if (result != null) vm.save(result)
                 vm.closeEditor()
             },
             onDelete = { toDelete ->
                 vm.delete(toDelete)
+                vm.closeEditor()
+            },
+            onLeave = { toLeave ->
+                vm.leave(toLeave)
                 vm.closeEditor()
             },
         )

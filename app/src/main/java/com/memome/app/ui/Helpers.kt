@@ -8,6 +8,10 @@ import com.memome.app.R
 import com.memome.app.model.RepeatRule
 import java.text.DateFormat
 import java.time.DayOfWeek
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Calendar
@@ -85,3 +89,32 @@ fun repeatSummary(rule: RepeatRule): String {
     }
     return base
 }
+
+/** "Today 08:00", "Tomorrow 08:00", "Thursday 08:00" or "29.11 08:00". Always 24-hour. */
+@Composable
+fun friendlyTime(millis: Long): String {
+    val zone = ZoneId.systemDefault()
+    val dateTime = Instant.ofEpochMilli(millis).atZone(zone)
+    val date = dateTime.toLocalDate()
+    val time = dateTime.format(DateTimeFormatter.ofPattern("HH:mm"))
+    return friendlyDay(date) + " " + time
+}
+
+/** "Today", "Tomorrow", a weekday name, or a short date. */
+@Composable
+fun friendlyDay(date: LocalDate): String {
+    val today = LocalDate.now(ZoneId.systemDefault())
+    val days = ChronoUnit.DAYS.between(today, date)
+    return when {
+        days == 0L -> stringResource(R.string.today)
+        days == 1L -> stringResource(R.string.tomorrow)
+        days == -1L -> stringResource(R.string.yesterday)
+        days in 2L..6L -> date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
+        date.year == today.year -> date.format(DateTimeFormatter.ofPattern("d.M"))
+        else -> date.format(DateTimeFormatter.ofPattern("d.M.yy"))
+    }
+}
+
+/** First letter of an email, for the little round avatars. */
+fun initialOf(email: String): String =
+    email.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
