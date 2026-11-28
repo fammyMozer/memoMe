@@ -5,20 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>memoMe - הורדה</title>
 <meta name="description" content="פתקים ורשימות שמנדנדים עד שעושים אותם">
-<meta name="theme-color" content="#F5BF48">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='26' fill='%23F5BF48'/%3E%3Cpath fill='%23fff' d='M36,30h28l10,10v36a4,4 0 0 1-4 4h-34a4,4 0 0 1-4-4v-42a4,4 0 0 1 4-4z'/%3E%3Cpath fill='%23C98A00' d='M40,48h26v4h-26zM40,57h26v4h-26zM40,66h18v4h-18z'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#E2475B">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='26' fill='%23E2475B'/%3E%3Cpath fill='%23fff' d='M36,30h28l10,10v36a4,4 0 0 1-4 4h-34a4,4 0 0 1-4-4v-42a4,4 0 0 1 4-4z'/%3E%3Cpath fill='%23B8243A' d='M40,48h26v4h-26zM40,57h26v4h-26zM40,66h18v4h-18z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
-    --paper: #FFF8E7;
-    --ink: #2B2110;
-    --muted: #6E5D3B;
-    --amber: #F5BF48;
-    --amber-deep: #C98A00;
+    --paper: #FFF7F6;
+    --ink: #4A0F17;
+    --muted: #8A3340;
+    --amber: #E2475B;
+    --amber-deep: #B8243A;
     --card: #FFFFFF;
-    --line: #EEDDB5;
+    --line: #F2CDD1;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; }
@@ -35,7 +35,7 @@
   .hero {
     background: var(--amber);
     background-image:
-      repeating-linear-gradient(0deg, transparent 0 31px, rgba(201,138,0,.18) 31px 32px);
+      repeating-linear-gradient(0deg, transparent 0 31px, rgba(255,255,255,.14) 31px 32px);
     padding: 56px 0 72px;
     text-align: center;
     position: relative;
@@ -50,8 +50,8 @@
   .icon {
     width: 112px; height: 112px;
     border-radius: 30px;
-    background: #FFD775;
-    box-shadow: 0 10px 0 rgba(122,89,0,.18), 0 18px 40px rgba(122,89,0,.25);
+    background: #FBD3D8;
+    box-shadow: 0 10px 0 rgba(74,15,23,.25), 0 18px 40px rgba(74,15,23,.3);
     display: inline-grid; place-items: center;
     transform: rotate(-4deg);
     animation: nudge 3.2s ease-in-out infinite;
@@ -63,11 +63,12 @@
     94% { transform: rotate(3deg); }
   }
   @media (prefers-reduced-motion: reduce) { .icon { animation: none; } }
+  .hero h1 { color: #fff; }
   h1 {
     font-size: 48px; font-weight: 800; letter-spacing: -0.5px;
     margin: 22px 0 6px;
   }
-  .tagline { font-size: 19px; margin: 0; color: #4A3608; font-weight: 500; }
+  .tagline { font-size: 19px; margin: 0; color: #FFE9EC; font-weight: 500; }
 
   /* Download */
   .download { text-align: center; margin-top: -8px; position: relative; z-index: 1; }
@@ -83,7 +84,14 @@
   }
   .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #000, 0 6px 14px rgba(43,33,16,.25); }
   .btn svg { flex: none; }
-  .fine { color: var(--muted); font-size: 14px; margin: 14px 0 0; }
+  .fine { color: var(--muted); font-size: 14px; margin: 6px 0 0; }
+  .version {
+    display: inline-block; margin: 18px 0 0;
+    background: #FDE8EA; color: #4A0F17;
+    font-size: 14px; font-weight: 500;
+    padding: 4px 12px; border-radius: 999px;
+  }
+  .version[hidden] { display: none; }
 
   /* Sections */
   section { margin: 48px 0; }
@@ -99,7 +107,7 @@
   }
   .feature .emoji {
     flex: none; width: 44px; height: 44px; border-radius: 12px;
-    background: #FFF1C7; display: grid; place-items: center; font-size: 22px;
+    background: #FDE8EA; display: grid; place-items: center; font-size: 22px;
   }
   .feature h3 { margin: 0 0 2px; font-size: 17px; }
   .feature p { margin: 0; color: var(--muted); font-size: 15px; }
@@ -119,7 +127,7 @@
     content: counter(step);
     position: absolute; right: 0; top: -2px;
     width: 38px; height: 38px; border-radius: 50%;
-    background: var(--amber); color: var(--ink);
+    background: #FBD3D8; color: var(--ink);
     font-weight: 800; display: grid; place-items: center;
   }
   ol.steps li::after {
@@ -131,8 +139,8 @@
   ol.steps span { color: var(--muted); font-size: 15px; }
 
   .note {
-    background: #FFF1C7; border-radius: 14px; padding: 14px 16px;
-    font-size: 15px; color: #4A3608;
+    background: #FDE8EA; border-radius: 14px; padding: 14px 16px;
+    font-size: 15px; color: #4A0F17;
   }
 
   footer { text-align: center; color: var(--muted); font-size: 13px; padding: 8px 0 40px; }
@@ -145,8 +153,8 @@
     <div class="icon" aria-hidden="true">
       <svg width="104" height="104" viewBox="0 0 108 108">
         <path fill="#fff" d="M36,30h28l10,10v36a4,4 0 0 1-4 4h-34a4,4 0 0 1-4-4v-42a4,4 0 0 1 4-4z"/>
-        <path fill="#F2D27A" d="M64,30v10h10z"/>
-        <path fill="#C98A00" d="M40,48h26v4h-26zM40,57h26v4h-26zM40,66h18v4h-18z"/>
+        <path fill="#F8C9CF" d="M64,30v10h10z"/>
+        <path fill="#B8243A" d="M40,48h26v4h-26zM40,57h26v4h-26zM40,66h18v4h-18z"/>
       </svg>
     </div>
     <h1><bdi>memoMe</bdi></h1>
@@ -158,8 +166,9 @@
   <div class="download">
     <a class="btn" href="https://github.com/fammyMozer/memoMe/releases/latest/download/memoMe.apk">
       <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 20h14v-2H5v2zm14-9h-4V3H9v8H5l7 7 7-7z"/></svg>
-      הורדה לאנדרואיד
+      הורדה ועדכון לאנדרואיד
     </a>
+    <p class="version" id="version" hidden></p>
     <p class="fine">לבני המשפחה בלבד · אנדרואיד 8 ומעלה · חינם</p>
   </div>
 
@@ -190,8 +199,8 @@
       <div class="feature">
         <div class="emoji" aria-hidden="true">👨‍👩‍👧</div>
         <div>
-<h3>שיתוף עם המשפחה</h3>
-<p>משתפים תזכורת עם בן משפחה, והיא מצלצלת אצל כולם.</p>
+          <h3>שיתוף עם המשפחה</h3>
+          <p>משתפים תזכורת עם בן משפחה, והיא מצלצלת אצל כולם.</p>
         </div>
       </div>
     </div>
@@ -201,7 +210,7 @@
     <h2>איך מתקינים</h2>
     <ol class="steps">
       <li>
-        <strong>לוחצים על "הורדה לאנדרואיד"</strong>
+        <strong>לוחצים על "הורדה ועדכון לאנדרואיד"</strong>
         <span>הקובץ יורד לטלפון תוך כמה שניות.</span>
       </li>
       <li>
@@ -225,12 +234,27 @@
   <section>
     <h2>עדכונים</h2>
     <p style="margin:0;color:var(--muted)">
-      כשיוצאת גרסה חדשה, חוזרים לדף הזה, מורידים שוב ומתקינים מעל הגרסה הקיימת. כל הפתקים נשארים.
+      כשיוצאת גרסה חדשה, חוזרים לדף הזה ולוחצים שוב על הכפתור. הטלפון יציג "עדכון" במקום "התקנה". לא צריך למחוק את הגרסה הקודמת, וכל הפתקים והתזכורות נשארים.
     </p>
   </section>
 </main>
 
 <footer>נבנה באהבה למשפחה</footer>
 
+<script>
+  // Shows the latest version number and date, straight from GitHub.
+  fetch("https://api.github.com/repos/fammyMozer/memoMe/releases/latest")
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      if (!d || !d.tag_name) return;
+      var tag = d.tag_name;
+      var num = tag.charAt(0) === "v" ? tag.slice(1).split("-build")[0] : tag.replace("build-", "");
+      var date = new Date(d.published_at).toLocaleDateString("he-IL");
+      var el = document.getElementById("version");
+      el.textContent = "גרסה " + num + " · עודכנה ב-" + date;
+      el.hidden = false;
+    })
+    .catch(function () {});
+</script>
 </body>
 </html>
