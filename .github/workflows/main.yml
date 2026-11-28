@@ -41,15 +41,17 @@ jobs:
 
       - name: Name APK files
         run: |
-          cp app/build/outputs/apk/release/app-release.apk "memoMe-${{ github.run_number }}.apk"
+          VERSION=$(grep -oP 'appVersion = "\K[^"]+' app/build.gradle.kts)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          cp app/build/outputs/apk/release/app-release.apk "memoMe-$VERSION.apk"
           cp app/build/outputs/apk/release/app-release.apk memoMe.apk
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
-          gh release create "build-${{ github.run_number }}"
-          memoMe.apk "memoMe-${{ github.run_number }}.apk"
+          gh release create "v${VERSION}-build${{ github.run_number }}"
+          memoMe.apk "memoMe-${VERSION}.apk"
           --latest
-          --title "memoMe build ${{ github.run_number }}"
-          --notes "Automatic build"
+          --title "memoMe ${VERSION}"
+          --notes "Build ${{ github.run_number }}"
