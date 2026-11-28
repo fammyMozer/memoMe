@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>memoMe - הורדה</title>
+<meta name="description" content="פתקים ורשימות שמנדנדים עד שעושים אותם">
+<meta name="theme-color" content="#F5BF48">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='26' fill='%23F5BF48'/%3E%3Cpath fill='%23fff' d='M36,30h28l10,10v36a4,4 0 0 1-4 4h-34a4,4 0 0 1-4-4v-42a4,4 0 0 1 4-4z'/%3E%3Cpath fill='%23C98A00' d='M40,48h26v4h-26zM40,57h26v4h-26zM40,66h18v4h-18z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #FFF8E7;
+    --ink: #2B2110;
+    --muted: #6E5D3B;
+    --amber: #F5BF48;
+    --amber-deep: #C98A00;
+    --card: #FFFFFF;
+    --line: #EEDDB5;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: "Rubik", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 0 20px; }
+
+  /* Hero */
+  .hero {
+    background: var(--amber);
+    background-image:
+      repeating-linear-gradient(0deg, transparent 0 31px, rgba(201,138,0,.18) 31px 32px);
+    padding: 56px 0 72px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::after {
+    content: "";
+    position: absolute; inset: auto 0 -1px 0; height: 28px;
+    background: var(--paper);
+    border-radius: 28px 28px 0 0;
+  }
+  .icon {
+    width: 112px; height: 112px;
+    border-radius: 30px;
+    background: #FFD775;
+    box-shadow: 0 10px 0 rgba(122,89,0,.18), 0 18px 40px rgba(122,89,0,.25);
+    display: inline-grid; place-items: center;
+    transform: rotate(-4deg);
+    animation: nudge 3.2s ease-in-out infinite;
+  }
+  @keyframes nudge {
+    0%, 82%, 100% { transform: rotate(-4deg); }
+    86% { transform: rotate(4deg); }
+    90% { transform: rotate(-8deg); }
+    94% { transform: rotate(3deg); }
+  }
+  @media (prefers-reduced-motion: reduce) { .icon { animation: none; } }
+  h1 {
+    font-size: 48px; font-weight: 800; letter-spacing: -0.5px;
+    margin: 22px 0 6px;
+  }
+  .tagline { font-size: 19px; margin: 0; color: #4A3608; font-weight: 500; }
+
+  /* Download */
+  .download { text-align: center; margin-top: -8px; position: relative; z-index: 1; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 12px;
+    background: var(--ink); color: #fff;
+    text-decoration: none;
+    font-size: 20px; font-weight: 700;
+    padding: 18px 34px;
+    border-radius: 999px;
+    box-shadow: 0 6px 0 #000, 0 14px 30px rgba(43,33,16,.25);
+    transition: transform .12s ease, box-shadow .12s ease;
+  }
+  .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #000, 0 6px 14px rgba(43,33,16,.25); }
+  .btn svg { flex: none; }
+  .fine { color: var(--muted); font-size: 14px; margin: 14px 0 0; }
+
+  /* Sections */
+  section { margin: 48px 0; }
+  h2 { font-size: 24px; font-weight: 700; margin: 0 0 16px; }
+
+  .features { display: grid; gap: 12px; }
+  .feature {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 16px 18px;
+    display: flex; gap: 14px; align-items: flex-start;
+  }
+  .feature .emoji {
+    flex: none; width: 44px; height: 44px; border-radius: 12px;
+    background: #FFF1C7; display: grid; place-items: center; font-size: 22px;
+  }
+  .feature h3 { margin: 0 0 2px; font-size: 17px; }
+  .feature p { margin: 0; color: var(--muted); font-size: 15px; }
+  .soon {
+    display: inline-block; font-size: 12px; font-weight: 700;
+    background: var(--ink); color: var(--amber);
+    padding: 1px 8px; border-radius: 999px; margin-inline-start: 6px; vertical-align: 2px;
+  }
+
+  ol.steps { list-style: none; padding: 0; margin: 0; counter-reset: step; }
+  ol.steps li {
+    counter-increment: step;
+    position: relative;
+    padding: 0 56px 22px 0;
+  }
+  ol.steps li::before {
+    content: counter(step);
+    position: absolute; right: 0; top: -2px;
+    width: 38px; height: 38px; border-radius: 50%;
+    background: var(--amber); color: var(--ink);
+    font-weight: 800; display: grid; place-items: center;
+  }
+  ol.steps li::after {
+    content: ""; position: absolute; right: 18px; top: 40px; bottom: 4px;
+    border-right: 2px dashed var(--line);
+  }
+  ol.steps li:last-child::after { display: none; }
+  ol.steps strong { display: block; font-size: 17px; }
+  ol.steps span { color: var(--muted); font-size: 15px; }
+
+  .note {
+    background: #FFF1C7; border-radius: 14px; padding: 14px 16px;
+    font-size: 15px; color: #4A3608;
+  }
+
+  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 8px 0 40px; }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="icon" aria-hidden="true">
+      <svg width="104" height="104" viewBox="0 0 108 108">
+        <path fill="#fff" d="M36,30h28l10,10v36a4,4 0 0 1-4 4h-34a4,4 0 0 1-4-4v-42a4,4 0 0 1 4-4z"/>
+        <path fill="#F2D27A" d="M64,30v10h10z"/>
+        <path fill="#C98A00" d="M40,48h26v4h-26zM40,57h26v4h-26zM40,66h18v4h-18z"/>
+      </svg>
+    </div>
+    <h1><bdi>memoMe</bdi></h1>
+    <p class="tagline">פתקים ורשימות שמנדנדים עד שעושים אותם</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="download">
+    <a class="btn" href="https://github.com/fammyMozer/memoMe/releases/latest/download/memoMe.apk">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 20h14v-2H5v2zm14-9h-4V3H9v8H5l7 7 7-7z"/></svg>
+      הורדה לאנדרואיד
+    </a>
+    <p class="fine">לבני המשפחה בלבד · אנדרואיד 8 ומעלה · חינם</p>
+  </div>
+
+  <section>
+    <h2>מה יש באפליקציה</h2>
+    <div class="features">
+      <div class="feature">
+        <div class="emoji" aria-hidden="true">⏰</div>
+        <div>
+          <h3>תזכורת כמו שעון מעורר</h3>
+          <p>מצלצלת ומרטטת, גם כשהטלפון נעול, עד שמגיבים.</p>
+        </div>
+      </div>
+      <div class="feature">
+        <div class="emoji" aria-hidden="true">😴</div>
+        <div>
+          <h3>נודניק גמיש</h3>
+          <p>עוד 5 דקות, עוד שעה, מחר, או כל שעה שתבחרו.</p>
+        </div>
+      </div>
+      <div class="feature">
+        <div class="emoji" aria-hidden="true">📝</div>
+        <div>
+          <h3>פתקים ורשימות</h3>
+          <p>פתק חופשי או רשימת סימון. הכול נשמר בענן ועובר איתכם לכל טלפון.</p>
+        </div>
+      </div>
+      <div class="feature">
+        <div class="emoji" aria-hidden="true">👨‍👩‍👧</div>
+        <div>
+          <h3>שיתוף עם המשפחה <span class="soon">בקרוב</span></h3>
+          <p>רשימת קניות אחת לכולם, שמתעדכנת אצל כולם.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>איך מתקינים</h2>
+    <ol class="steps">
+      <li>
+        <strong>לוחצים על "הורדה לאנדרואיד"</strong>
+        <span>הקובץ יורד לטלפון תוך כמה שניות.</span>
+      </li>
+      <li>
+        <strong>פותחים את הקובץ שירד</strong>
+        <span>מההתראה למעלה, או מתיקיית ההורדות.</span>
+      </li>
+      <li>
+        <strong>מאשרים התקנה מהמקור הזה</strong>
+        <span>הטלפון ישאל אם לאפשר התקנה מהדפדפן. לוחצים "הגדרות", מפעילים את האפשרות וחוזרים.</span>
+      </li>
+      <li>
+        <strong>לוחצים "התקנה"</strong>
+        <span>ואז פותחים ומתחברים עם חשבון הגוגל.</span>
+      </li>
+    </ol>
+    <p class="note">
+      אם מופיעה אזהרה של גוגל שהאפליקציה לא מוכרת, זה בסדר: היא פשוט לא נמצאת בחנות. לוחצים "פרטים נוספים" ואז "התקנה בכל זאת".
+    </p>
+  </section>
+
+  <section>
+    <h2>עדכונים</h2>
+    <p style="margin:0;color:var(--muted)">
+      כשיוצאת גרסה חדשה, חוזרים לדף הזה, מורידים שוב ומתקינים מעל הגרסה הקיימת. כל הפתקים נשארים.
+    </p>
+  </section>
+</main>
+
+<footer>נבנה באהבה למשפחה</footer>
+
+</body>
+</html>
