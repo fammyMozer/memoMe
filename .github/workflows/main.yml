@@ -3,6 +3,10 @@ name: Build APK
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'docs/**'
+      - 'firestore.rules'
+      - 'README.md'
   workflow_dispatch:
 
 permissions:
@@ -12,14 +16,14 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '8.11.1'
 
@@ -33,21 +37,19 @@ jobs:
           KEYSTORE_PATH: ${{ runner.temp }}/release.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           VERSION_CODE: ${{ github.run_number }}
-        run: gradle assembleRelease --stacktrace
+        run: gradle assembleRelease
 
-      - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk "memoMe-${{ github.run_number }}.apk"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: memoMe-${{ github.run_number }}
-          path: memoMe-${{ github.run_number }}.apk
+      - name: Name APK files
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk "memoMe-${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/release/app-release.apk memoMe.apk
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
           gh release create "build-${{ github.run_number }}"
-          "memoMe-${{ github.run_number }}.apk"
+          memoMe.apk "memoMe-${{ github.run_number }}.apk"
+          --latest
           --title "memoMe build ${{ github.run_number }}"
           --notes "Automatic build"
