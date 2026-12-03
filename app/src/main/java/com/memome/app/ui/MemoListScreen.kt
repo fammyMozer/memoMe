@@ -16,6 +16,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,8 +41,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -94,12 +97,16 @@ fun MemoListScreen(
     onOpen: (Memo) -> Unit,
     onNew: (String) -> Unit,
     onToggleItem: (Memo, String) -> Unit,
+    onDelete: (Memo) -> Unit,
+    onLeave: (Memo) -> Unit,
+    myUid: String,
     onOpenSettings: () -> Unit,
     update: UpdateState,
     onUpdate: () -> Unit,
     onSignOut: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    var toRemove by remember { mutableStateOf<Memo?>(null) }
     val today = LocalDate.now(ZoneId.systemDefault())
     val zone = ZoneId.systemDefault()
     val todayCount = memos.count { m ->
@@ -249,11 +256,42 @@ fun MemoListScreen(
                 MemoCard(
                     memo = memo,
                     myEmail = email,
+                    isOwner = memo.isOwner(myUid),
                     onClick = { onOpen(memo) },
                     onToggleItem = { itemId -> onToggleItem(memo, itemId) },
+                    onRemove = { toRemove = memo },
                 )
             }
         }
+    }
+
+    val removing = toRemove
+    if (removing != null) {
+        val owner = removing.isOwner(myUid)
+        AlertDialog(
+            onDismissRequest = { toRemove = null },
+            title = { Text(stringResource(if (owner) R.string.delete_confirm else R.string.leave_confirm)) },
+            text = {
+                val name = removing.title.ifBlank { removing.text.take(40) }
+                if (name.isNotBlank()) Text(name)
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (owner) onDelete(removing) else onLeave(removing)
+                        toRemove = null
+                    },
+                ) {
+                    Text(
+                        stringResource(if (owner) R.string.delete else R.string.leave_memo),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { toRemove = null }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
     }
 }
 
@@ -286,7 +324,15 @@ private fun NewButton(
 }
 
 @Composable
-private fun MemoCard(memo: Memo, myEmail: String, onClick: () -> Unit, onToggleItem: (String) -> Unit) {
+private fun MemoCard(
+    memo: Memo,
+    myEmail: String,
+    isOwner: Boolean,
+    onClick: () -> Unit,
+    onToggleItem: (String) -> Unit,
+    onRemove: () -> Unit,
+) {
+    var cardMenu by remember { mutableStateOf(false) }
     val color = memoColor(memo.color)
     val bg = color.background()
     val ink = color.text()
@@ -299,9 +345,19 @@ private fun MemoCard(memo: Memo, myEmail: String, onClick: () -> Unit, onToggleI
             .then(
                 if (isPlain) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(22.dp)) else Modifier,
             )
-            .clickable { onClick() }
+            .combinedClickable(onClick = onClick, onLongClick = { cardMenu = true })
             .padding(14.dp),
     ) {
+        DropdownMenu(expanded = cardMenu, onDismissRequest = { cardMenu = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(if (isOwner) R.string.delete else R.string.leave_memo)) },
+                leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                onClick = {
+                    cardMenu = false
+                    onRemove()
+                },
+            )
+        }
         if (memo.title.isNotBlank()) {
             Text(memo.title, color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, lineHeight = 22.sp)
             Spacer(Modifier.height(4.dp))

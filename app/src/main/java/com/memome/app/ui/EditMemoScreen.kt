@@ -1,8 +1,15 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 
 package com.memome.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,6 +64,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -82,6 +90,7 @@ import android.net.Uri
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import com.memome.app.R
+import kotlinx.coroutines.delay
 import com.memome.app.alarm.Notifications
 import com.memome.app.model.ChecklistItem
 import com.memome.app.model.Memo
@@ -92,6 +101,16 @@ import com.memome.app.ui.theme.memoColor
 import com.memome.app.ui.theme.text
 
 private val SNOOZE_CHOICES = listOf(5, 10, 15, 30, 60)
+
+/** Keeps the list rows when the screen is rebuilt (for example by the keyboard). */
+private val ItemsSaver = listSaver<SnapshotStateList<ChecklistItem>, String>(
+    save = { list -> list.flatMap { listOf(it.id, it.text, it.done.toString()) } },
+    restore = { flat ->
+        mutableStateListOf<ChecklistItem>().apply {
+            flat.chunked(3).forEach { if (it.size == 3) add(ChecklistItem(it[0], it[1], it[2] == "true")) }
+        }
+    },
+)
 
 /** A sound picked for one memo in the editor. [uri] null means "use the general sound". */
 data class SoundChoice(val uri: Uri?, val name: String)
@@ -132,18 +151,18 @@ fun EditMemoScreen(
         else -> generalLabel
     }
     val soundUriNow: Uri? = if (choice != null) choice.uri else initialSound?.first
-    var title by remember { mutableStateOf(initial.title) }
-    var text by remember { mutableStateOf(initial.text) }
-    val items = remember { mutableStateListOf<ChecklistItem>().apply { addAll(initial.items) } }
-    var colorKey by remember { mutableStateOf(initial.color) }
+    var title by rememberSaveable { mutableStateOf(initial.title) }
+    var text by rememberSaveable { mutableStateOf(initial.text) }
+    val items = rememberSaveable(saver = ItemsSaver) { mutableStateListOf<ChecklistItem>().apply { addAll(initial.items) } }
+    var colorKey by rememberSaveable { mutableStateOf(initial.color) }
     var reminderAt by remember { mutableStateOf(initial.reminderAt) }
     var repeat by remember { mutableStateOf(initial.repeat) }
-    var snooze by remember { mutableStateOf(initial.snoozeMinutes) }
+    var snooze by rememberSaveable { mutableStateOf(initial.snoozeMinutes) }
     val members = remember {
         mutableStateListOf<String>().apply { addAll(initial.members.ifEmpty { listOf(myEmail) }) }
     }
     val initialRingMe = initial.id.isBlank() || initial.ringsFor(myEmail, myUid)
-    var ringMe by remember { mutableStateOf(initialRingMe) }
+    var ringMe by rememberSaveable { mutableStateOf(initialRingMe) }
 
     var focusId by remember { mutableStateOf<String?>(null) }
     var reminderSheet by remember { mutableStateOf(false) }
@@ -159,11 +178,20 @@ fun EditMemoScreen(
     val ink = color.text()
 
     LaunchedEffect(Unit) {
-        if (initial.isList && items.isEmpty()) {
-            val first = ChecklistItem()
-            items.add(first)
-            focusId = first.id
+        if (initial.isList && items.isEmpty()) items.add(ChecklistItem())
+    }
+
+    // One focus requester per list row; focus moves only after "Next" or "Add item".
+    val requesters = remember { HashMap<String, FocusRequester>() }
+    LaunchedEffect(focusId) {
+        val id = focusId ?: return@LaunchedEffect
+        delay(80)
+        try {
+            requesters[id]?.requestFocus()
+        } catch (e: Exception) {
+            // Row not ready.
         }
+        focusId = null
     }
 
     fun indexOfItem(id: String): Int = items.indexOfFirst { it.id == id }
@@ -200,6 +228,8 @@ fun EditMemoScreen(
     }
 
     BackHandler { finish() }
+
+    val keyboardOpen = WindowInsets.isImeVisible
 
     Scaffold(
         containerColor = bg,
@@ -247,12 +277,11 @@ fun EditMemoScreen(
             )
         },
         bottomBar = {
-            Column(
+            if (!keyboardOpen) Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(bg)
-                    .navigationBarsPadding()
-                    .imePadding(),
+                    .navigationBarsPadding(),
             ) {
                 if (paletteOpen) {
                     Row(
@@ -325,6 +354,8 @@ fun EditMemoScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .consumeWindowInsets(padding)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 8.dp),
         ) {
@@ -351,15 +382,9 @@ fun EditMemoScreen(
                 for (item in items.toList()) {
                     key(item.id) {
                         val focusRequester = remember { FocusRequester() }
-                        LaunchedEffect(focusId) {
-                            if (focusId == item.id) {
-                                try {
-                                    focusRequester.requestFocus()
-                                } catch (e: Exception) {
-                                    // Field not ready yet.
-                                }
-                                focusId = null
-                            }
+                        DisposableEffect(item.id) {
+                            requesters[item.id] = focusRequester
+                            onDispose { requesters.remove(item.id) }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(
