@@ -63,7 +63,9 @@ import java.time.format.DateTimeFormatter
 /** Full-screen "alarm clock" view that appears when a reminder rings. */
 class AlarmActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(LocaleHelper.wrap(newBase))
+        super.attachBaseContext(newBase)
+        val config = LocaleHelper.overrideConfiguration(newBase)
+        if (config != null) applyOverrideConfiguration(config)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

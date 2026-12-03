@@ -23,7 +23,23 @@ object LocaleHelper {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, language).commit()
     }
 
-    /** Wraps a context so its texts and layout direction follow the chosen language. */
+    /**
+     * The configuration to apply on top of an Activity, or null to follow the phone.
+     * Applied with applyOverrideConfiguration, which keeps the Activity's own context
+     * (so the keyboard keeps working when moving between text fields).
+     */
+    fun overrideConfiguration(base: Context): Configuration? {
+        val language = get(base)
+        if (language == SYSTEM) return null
+        val locale = Locale(language)
+        Locale.setDefault(locale)
+        val config = Configuration()
+        config.setLocale(locale)
+        config.setLayoutDirection(locale)
+        return config
+    }
+
+    /** Wraps a non-screen context (notifications) so its texts follow the chosen language. */
     fun wrap(base: Context): Context {
         val language = get(base)
         if (language == SYSTEM) {

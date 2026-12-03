@@ -80,7 +80,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -181,16 +183,12 @@ fun EditMemoScreen(
         if (initial.isList && items.isEmpty()) items.add(ChecklistItem())
     }
 
-    // One focus requester per list row; focus moves only after "Next" or "Add item".
-    val requesters = remember { HashMap<String, FocusRequester>() }
+    // The text field of each list row; focus moves only after "Next" or "Add item".
+    val rowFields = remember { HashMap<String, android.widget.EditText>() }
     LaunchedEffect(focusId) {
         val id = focusId ?: return@LaunchedEffect
-        delay(80)
-        try {
-            requesters[id]?.requestFocus()
-        } catch (e: Exception) {
-            // Row not ready.
-        }
+        delay(120)
+        rowFields[id]?.let { focusAndShowKeyboard(it) }
         focusId = null
     }
 
@@ -354,81 +352,53 @@ fun EditMemoScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .consumeWindowInsets(padding)
-                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 8.dp),
         ) {
-            TextField(
+            NativeTextField(
                 value = title,
                 onValueChange = { title = it },
-                placeholder = { Text(stringResource(R.string.title_hint), fontSize = 26.sp, fontWeight = FontWeight.Bold) },
-                textStyle = LocalTextStyle.current.copy(fontSize = 26.sp, fontWeight = FontWeight.Bold),
-                colors = plainFieldColors(ink),
+                hint = stringResource(R.string.title_hint),
+                textColor = ink,
+                textSizeSp = 26f,
+                bold = true,
                 modifier = Modifier.fillMaxWidth(),
             )
 
             if (!initial.isList) {
-                TextField(
+                NativeTextField(
                     value = text,
                     onValueChange = { text = it },
-                    placeholder = { Text(stringResource(R.string.note_hint), fontSize = 18.sp) },
-                    textStyle = LocalTextStyle.current.copy(fontSize = 18.sp, lineHeight = 27.sp),
-                    colors = plainFieldColors(ink),
+                    hint = stringResource(R.string.note_hint),
+                    textColor = ink,
+                    textSizeSp = 18f,
                     minLines = 4,
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {
                 for (item in items.toList()) {
                     key(item.id) {
-                        val focusRequester = remember { FocusRequester() }
-                        DisposableEffect(item.id) {
-                            requesters[item.id] = focusRequester
-                            onDispose { requesters.remove(item.id) }
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(
-                                checked = item.done,
-                                onCheckedChange = { checked ->
-                                    val i = indexOfItem(item.id)
-                                    if (i >= 0) items[i] = items[i].copy(done = checked)
-                                },
-                                colors = CheckboxDefaults.colors(
-                                    checkedColor = ink,
-                                    uncheckedColor = ink.copy(alpha = 0.6f),
-                                    checkmarkColor = bg,
-                                ),
-                            )
-                            TextField(
-                                value = item.text,
-                                onValueChange = { value ->
-                                    val i = indexOfItem(item.id)
-                                    if (i >= 0) items[i] = items[i].copy(text = value)
-                                },
-                                placeholder = { Text(stringResource(R.string.item_hint)) },
-                                textStyle = LocalTextStyle.current.copy(
-                                    fontSize = 17.sp,
-                                    textDecoration = if (item.done) TextDecoration.LineThrough else TextDecoration.None,
-                                ),
-                                colors = plainFieldColors(if (item.done) ink.copy(alpha = 0.55f) else ink),
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                                keyboardActions = KeyboardActions(
-                                    onNext = {
-                                        val i = indexOfItem(item.id)
-                                        val next = ChecklistItem()
-                                        items.add(if (i >= 0) i + 1 else items.size, next)
-                                        focusId = next.id
-                                    },
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .focusRequester(focusRequester),
-                            )
-                            IconButton(onClick = { items.removeAll { it.id == item.id } }) {
-                                Icon(Icons.Filled.Close, contentDescription = null, tint = ink.copy(alpha = 0.6f))
-                            }
-                        }
+                        ChecklistRow(
+                            item = item,
+                            ink = ink,
+                            bg = bg,
+                            onField = { et -> if (et == null) rowFields.remove(item.id) else rowFields.put(item.id, et) },
+                            onDone = { checked ->
+                                val i = indexOfItem(item.id)
+                                if (i >= 0) items[i] = items[i].copy(done = checked)
+                            },
+                            onText = { value ->
+                                val i = indexOfItem(item.id)
+                                if (i >= 0) items[i] = items[i].copy(text = value)
+                            },
+                            onNext = {
+                                val i = indexOfItem(item.id)
+                                val next = ChecklistItem()
+                                items.add(if (i >= 0) i + 1 else items.size, next)
+                                focusId = next.id
+                            },
+                            onRemove = { items.removeAll { it.id == item.id } },
+                        )
                     }
                 }
                 TextButton(
@@ -689,6 +659,47 @@ fun EditMemoScreen(
                 TextButton(onClick = { confirmLeave = false }) { Text(stringResource(R.string.cancel)) }
             },
         )
+    }
+}
+
+/** One line of a checklist, with a classic Android text field. */
+@Composable
+private fun ChecklistRow(
+    item: ChecklistItem,
+    ink: Color,
+    bg: Color,
+    onField: (android.widget.EditText?) -> Unit,
+    onDone: (Boolean) -> Unit,
+    onText: (String) -> Unit,
+    onNext: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(
+            checked = item.done,
+            onCheckedChange = onDone,
+            colors = CheckboxDefaults.colors(
+                checkedColor = ink,
+                uncheckedColor = ink.copy(alpha = 0.6f),
+                checkmarkColor = bg,
+            ),
+        )
+        NativeTextField(
+            value = item.text,
+            onValueChange = { if (it != item.text) onText(it) },
+            hint = stringResource(R.string.item_hint),
+            textColor = if (item.done) ink.copy(alpha = 0.55f) else ink,
+            textSizeSp = 17f,
+            singleLine = true,
+            strikeThrough = item.done,
+            onNext = onNext,
+            onCreated = { onField(it) },
+            onReleased = { onField(null) },
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = onRemove) {
+            Icon(Icons.Filled.Close, contentDescription = null, tint = ink.copy(alpha = 0.6f))
+        }
     }
 }
 

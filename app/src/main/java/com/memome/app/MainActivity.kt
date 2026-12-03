@@ -12,7 +12,9 @@ import com.memome.app.ui.theme.MemoTheme
 
 class MainActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(LocaleHelper.wrap(newBase))
+        super.attachBaseContext(newBase)
+        val config = LocaleHelper.overrideConfiguration(newBase)
+        if (config != null) applyOverrideConfiguration(config)
     }
 
     private val vm: MemoViewModel by viewModels()
