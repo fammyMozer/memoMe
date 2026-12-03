@@ -23,7 +23,7 @@
     <string name="hours_fmt">%1$d h</string>
     <string name="back">Back</string>
     <string name="delete">Delete</string>
-    <string name="delete_confirm">Delete this memo?</string>
+    <string name="delete_confirm">Move this memo to the trash?</string>
     <string name="cancel">Cancel</string>
 
     <string name="channel_alarms">Reminders</string>
@@ -125,4 +125,30 @@
     <string name="preview_desc">Plays at alarm volume, the way the reminder will ring</string>
     <string name="sound_general">General sound (from settings)</string>
     <string name="sound_label">Sound:</string>
+    <string name="trash">Trash</string>
+    <string name="trash_hint">Deleted memos stay here for 30 days, then they are deleted for good.</string>
+    <string name="trash_empty">The trash is empty</string>
+    <string name="trash_count">%1$d memos</string>
+    <string name="deleted_on">Deleted %1$s</string>
+    <string name="restore">Restore</string>
+    <string name="delete_forever">Delete for good</string>
+    <string name="delete_forever_confirm">Delete for good? This cannot be undone.</string>
+    <string name="update_to">Update to version %1$s</string>
+    <string name="backup_title">Backup to Google Drive</string>
+    <string name="backup_frequency">Automatic backup</string>
+    <string name="backup_daily">Daily</string>
+    <string name="backup_weekly">Weekly</string>
+    <string name="backup_off">Off</string>
+    <string name="backup_never">No backup yet</string>
+    <string name="backup_last">Last backup: %1$s</string>
+    <string name="backup_wifi_hint">Saved in a hidden memoMe folder in your Drive. Automatic backups run on Wi-Fi.</string>
+    <string name="backup_now">Back up now</string>
+    <string name="restore_from_backup">Restore from a backup</string>
+    <string name="restore_pick">Choose a backup</string>
+    <string name="restore_confirm">Restore the backup from %1$s?</string>
+    <string name="restore_explain">Memos from the backup come back as they were then. Memos you created after it stay as they are.</string>
+    <string name="restore_done">%1$d memos restored</string>
+    <string name="backup_done">Backup saved to Drive</string>
+    <string name="backup_failed">Could not reach Google Drive. Check the internet connection and try again.</string>
+    <string name="backup_none_found">No backups found in Drive yet</string>
 </resources>

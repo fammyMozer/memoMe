@@ -6,7 +6,7 @@ plugins {
 }
 
 /** The version people see. Raise the middle number for new features, the last one for fixes. */
-val appVersion = "0.4.5"
+val appVersion = "0.5.0"
 val buildNumber = (System.getenv("VERSION_CODE") ?: "1").toInt()
 val keystorePath: String? = System.getenv("KEYSTORE_PATH")
 
@@ -84,4 +84,5 @@ dependencies {
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation("com.google.android.gms:play-services-auth:21.2.0")
 }

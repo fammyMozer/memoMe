@@ -50,6 +50,8 @@ fun AppRoot(vm: MemoViewModel) {
     val settings by vm.settings.collectAsState()
     val showSettings by vm.showSettings.collectAsState()
     val update by vm.update.collectAsState()
+    val names by vm.names.collectAsState()
+    val showTrash by vm.showTrash.collectAsState()
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -60,11 +62,24 @@ fun AppRoot(vm: MemoViewModel) {
     }
 
     val memo = editing
-    if (showSettings) {
+    val active = memos.filter { !it.isDeleted }
+    val trash = memos.filter { it.isDeleted && it.isOwner(currentUser.uid) }
+    if (showTrash) {
+        TrashScreen(
+            memos = trash,
+            onRestore = { vm.restore(it) },
+            onDeleteForever = { vm.deleteForever(it) },
+            onBack = { vm.closeTrash() },
+        )
+    } else if (showSettings) {
         SettingsScreen(
             email = currentUser.email ?: "",
             settings = settings,
             versionName = remember { Updater.versionName(ctx) },
+            update = update,
+            onUpdate = { vm.startUpdate(ctx) },
+            trashCount = trash.size,
+            onOpenTrash = { vm.openTrash() },
             onCheckUpdate = { onResult -> vm.checkForUpdate(onResult) },
             onSave = { vm.saveSettings(it) },
             onBack = { vm.closeSettings() },
@@ -75,6 +90,7 @@ fun AppRoot(vm: MemoViewModel) {
             settings = settings,
             myEmail = currentUser.email ?: "",
             myUid = currentUser.uid,
+            names = names,
             onClose = { result, sound ->
                 val id = if (result != null) vm.save(result) else memo.id
                 if (sound != null && !id.isNullOrBlank()) {
@@ -95,13 +111,15 @@ fun AppRoot(vm: MemoViewModel) {
         MemoListScreen(
             email = currentUser.email ?: "",
             name = currentUser.displayName,
-            memos = memos,
+            memos = active,
             onOpen = { vm.open(it) },
             onNew = { type -> vm.newMemo(type) },
             onToggleItem = { m, itemId -> vm.toggleItem(m, itemId) },
             onDelete = { vm.delete(it) },
             onLeave = { vm.leave(it) },
             myUid = currentUser.uid,
+            names = names,
+            onOpenTrash = { vm.openTrash() },
             onOpenSettings = { vm.openSettings() },
             update = update,
             onUpdate = { vm.startUpdate(ctx) },

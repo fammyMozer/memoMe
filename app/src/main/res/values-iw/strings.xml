@@ -22,7 +22,7 @@
     <string name="hours_fmt">%1$d שע׳</string>
     <string name="back">חזרה</string>
     <string name="delete">מחיקה</string>
-    <string name="delete_confirm">למחוק את הפתק?</string>
+    <string name="delete_confirm">להעביר את הפתק לסל המחזור?</string>
     <string name="cancel">ביטול</string>
 
     <string name="channel_alarms">תזכורות</string>
@@ -124,4 +124,30 @@
     <string name="preview_desc">בעוצמת השעון המעורר, בדיוק כמו שהתזכורת תצלצל</string>
     <string name="sound_general">הצליל הכללי (מההגדרות)</string>
     <string name="sound_label">צליל:</string>
+    <string name="trash">סל מחזור</string>
+    <string name="trash_hint">פתקים שנמחקו נשארים כאן 30 יום, ואחר כך נמחקים לצמיתות.</string>
+    <string name="trash_empty">סל המחזור ריק</string>
+    <string name="trash_count">%1$d פתקים</string>
+    <string name="deleted_on">נמחק %1$s</string>
+    <string name="restore">שחזור</string>
+    <string name="delete_forever">מחיקה לצמיתות</string>
+    <string name="delete_forever_confirm">למחוק לצמיתות? אי אפשר לבטל את זה.</string>
+    <string name="update_to">עדכון לגרסה %1$s</string>
+    <string name="backup_title">גיבוי לגוגל דרייב</string>
+    <string name="backup_frequency">גיבוי אוטומטי</string>
+    <string name="backup_daily">יומי</string>
+    <string name="backup_weekly">שבועי</string>
+    <string name="backup_off">כבוי</string>
+    <string name="backup_never">עדיין לא בוצע גיבוי</string>
+    <string name="backup_last">גיבוי אחרון: %1$s</string>
+    <string name="backup_wifi_hint">נשמר בתיקייה מוסתרת של memoMe בדרייב שלך. גיבוי אוטומטי מתבצע כשיש WiFi.</string>
+    <string name="backup_now">גיבוי עכשיו</string>
+    <string name="restore_from_backup">שחזור מגיבוי</string>
+    <string name="restore_pick">בחירת גיבוי</string>
+    <string name="restore_confirm">לשחזר את הגיבוי מ-%1$s?</string>
+    <string name="restore_explain">הפתקים מהגיבוי יחזרו למצב שבו היו אז. פתקים שנוצרו אחרי הגיבוי יישארו כמו שהם.</string>
+    <string name="restore_done">שוחזרו %1$d פתקים</string>
+    <string name="backup_done">הגיבוי נשמר בדרייב</string>
+    <string name="backup_failed">לא הצלחנו להתחבר לגוגל דרייב. כדאי לבדוק את החיבור לאינטרנט ולנסות שוב.</string>
+    <string name="backup_none_found">עדיין אין גיבויים בדרייב</string>
 </resources>

@@ -137,6 +137,7 @@ fun EditMemoScreen(
     settings: UserSettings,
     myEmail: String,
     myUid: String,
+    names: Map<String, String>,
     onClose: (Memo?, SoundChoice?) -> Unit,
     onDelete: (Memo) -> Unit,
     onLeave: (Memo) -> Unit,
@@ -519,15 +520,21 @@ fun EditMemoScreen(
                     Spacer(Modifier.height(8.dp))
                     for (email in others) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
-                            Avatar(email = email, ink = ink, bg = bg)
+                            val personName = names[email.lowercase()]
+                            Avatar(email = email, ink = ink, bg = bg, name = personName)
                             Spacer(Modifier.width(10.dp))
-                            Text(
-                                email,
-                                color = ink,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                if (!personName.isNullOrBlank()) {
+                                    Text(personName, color = ink, fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                                Text(
+                                    email,
+                                    color = if (personName.isNullOrBlank()) ink else ink.copy(alpha = 0.7f),
+                                    fontSize = if (personName.isNullOrBlank()) 15.sp else 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                             if (isOwner) {
                                 IconButton(onClick = { members.removeAll { it.equals(email, ignoreCase = true) } }) {
                                     Icon(Icons.Filled.Close, contentDescription = null, tint = ink.copy(alpha = 0.7f))
@@ -735,7 +742,7 @@ private fun InfoCard(ink: Color, content: @Composable () -> Unit) {
 
 /** Small round avatar with the first letter of an email. */
 @Composable
-fun Avatar(email: String, ink: Color, bg: Color, size: Int = 32) {
+fun Avatar(email: String, ink: Color, bg: Color, size: Int = 32, name: String? = null) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -748,7 +755,7 @@ fun Avatar(email: String, ink: Color, bg: Color, size: Int = 32) {
         val fontScale = LocalDensity.current.fontScale
         val textSize = (size * 0.36f / fontScale).sp
         Text(
-            initialOf(email),
+            initialsOf(name, email),
             color = bg,
             fontWeight = FontWeight.Bold,
             fontSize = textSize,

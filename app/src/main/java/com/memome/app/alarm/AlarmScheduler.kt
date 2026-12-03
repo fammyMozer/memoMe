@@ -124,7 +124,7 @@ object AlarmScheduler {
         val now = System.currentTimeMillis()
 
         // Repeating reminders whose time passed (phone was off, etc.) move on to the next time.
-        val current = memos.map { memo ->
+        val current = memos.filter { !it.isDeleted }.map { memo ->
             val at = memo.reminderAt
             val rule = memo.repeat
             if (at != null && rule != null && at <= now) {

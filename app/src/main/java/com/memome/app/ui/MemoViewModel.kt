@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.memome.app.alarm.AlarmScheduler
@@ -46,6 +47,15 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _settings = MutableStateFlow(UserSettings())
     val settings: StateFlow<UserSettings> = _settings.asStateFlow()
+
+    /** Real names of people, by lowercase email (from the shared "profiles" list). */
+    private val _names = MutableStateFlow<Map<String, String>>(emptyMap())
+    val names: StateFlow<Map<String, String>> = _names.asStateFlow()
+    private val requestedNames = HashSet<String>()
+    private var purged = false
+
+    private val _showTrash = MutableStateFlow(false)
+    val showTrash: StateFlow<Boolean> = _showTrash.asStateFlow()
 
     private val _editing = MutableStateFlow<Memo?>(null)
     val editing: StateFlow<Memo?> = _editing.asStateFlow()
@@ -126,13 +136,68 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
                     .sortedByDescending { it.updatedAt }
                 _memos.value = list
                 AlarmScheduler.sync(context(), list, email, u.uid)
+                loadNames(list)
+                purgeOldTrash(list, u.uid)
             }
         SyncWorker.schedule(context())
+        saveMyProfile(u)
         settingsRegistration = db.collection("users").document(u.uid)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) return@addSnapshotListener
                 _settings.value = UserSettings.fromSnapshot(snapshot)
             }
+    }
+
+    private fun saveMyProfile(u: FirebaseUser) {
+        val email = u.email?.lowercase() ?: return
+        val name = u.displayName ?: ""
+        if (name.isBlank()) return
+        db.collection("profiles").document(email).set(mapOf("name" to name, "email" to email))
+        _names.value = _names.value + (email to name)
+    }
+
+    private fun loadNames(list: List<Memo>) {
+        val emails = list.flatMap { it.members }.map { it.lowercase() }.toSet()
+        for (email in emails) {
+            if (!requestedNames.add(email)) continue
+            db.collection("profiles").document(email).get()
+                .addOnSuccessListener { doc ->
+                    val name = doc.getString("name")
+                    if (!name.isNullOrBlank()) _names.value = _names.value + (email to name)
+                }
+        }
+    }
+
+    /** Memos in the trash for more than 30 days are deleted for good. */
+    private fun purgeOldTrash(list: List<Memo>, uid: String) {
+        if (purged) return
+        purged = true
+        val limit = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
+        for (memo in list) {
+            val at = memo.deletedAt ?: continue
+            if (at < limit && memo.isOwner(uid)) db.collection("memos").document(memo.id).delete()
+        }
+    }
+
+    fun openTrash() {
+        _showTrash.value = true
+    }
+
+    fun closeTrash() {
+        _showTrash.value = false
+    }
+
+    /** Moves a memo back from the trash. */
+    fun restore(memo: Memo) {
+        db.collection("memos").document(memo.id)
+            .update("deletedAt", FieldValue.delete(), "updatedAt", System.currentTimeMillis())
+    }
+
+    /** Deletes a memo for good (from the trash). */
+    fun deleteForever(memo: Memo) {
+        if (memo.id.isBlank()) return
+        AlarmScheduler.cancel(context(), memo.id)
+        db.collection("memos").document(memo.id).delete()
     }
 
     fun open(memo: Memo) {
@@ -186,10 +251,12 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
         return ref.id
     }
 
+    /** Moves a memo to the trash (kept for 30 days). */
     fun delete(memo: Memo) {
         if (memo.id.isBlank()) return
         AlarmScheduler.cancel(context(), memo.id)
-        db.collection("memos").document(memo.id).delete()
+        db.collection("memos").document(memo.id)
+            .update("deletedAt", System.currentTimeMillis(), "updatedAt", System.currentTimeMillis())
     }
 
     /** Removes me from a memo someone else shared with me. */
@@ -218,6 +285,8 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
         _memos.value = emptyList()
         _editing.value = null
         _showSettings.value = false
+        _showTrash.value = false
+        purged = false
         AlarmScheduler.cancelAll(context())
     }
 

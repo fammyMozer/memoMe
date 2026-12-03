@@ -28,6 +28,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -62,6 +64,10 @@ fun SettingsScreen(
     email: String,
     settings: UserSettings,
     versionName: String,
+    update: UpdateState,
+    onUpdate: () -> Unit,
+    trashCount: Int,
+    onOpenTrash: () -> Unit,
     onCheckUpdate: (((Boolean?) -> Unit)) -> Unit,
     onSave: (UserSettings) -> Unit,
     onBack: () -> Unit,
@@ -200,8 +206,16 @@ fun SettingsScreen(
             }
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            SectionTitle(stringResource(R.string.backup_title))
+            BackupSection()
+            SettingRow(
+                title = stringResource(R.string.trash),
+                value = stringResource(R.string.trash_count, trashCount),
+                onClick = onOpenTrash,
+            )
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             SectionTitle(stringResource(R.string.settings_about))
-            val msgAvailable = stringResource(R.string.update_found)
             val msgLatest = stringResource(R.string.update_none)
             val msgFailed = stringResource(R.string.update_check_failed)
             SettingRow(
@@ -209,15 +223,36 @@ fun SettingsScreen(
                 value = stringResource(R.string.settings_check_update),
                 onClick = {
                     onCheckUpdate { result ->
-                        val msg = when (result) {
-                            true -> msgAvailable
-                            false -> msgLatest
-                            null -> msgFailed
+                        when (result) {
+                            false -> Toast.makeText(ctx, msgLatest, Toast.LENGTH_LONG).show()
+                            null -> Toast.makeText(ctx, msgFailed, Toast.LENGTH_LONG).show()
+                            true -> {}
                         }
-                        Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
                     }
                 },
             )
+            if (update.available) {
+                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
+                    Button(
+                        onClick = onUpdate,
+                        enabled = !update.downloading,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.update_to, update.latestName))
+                    }
+                    if (update.downloading) {
+                        Spacer(Modifier.height(8.dp))
+                        LinearProgressIndicator(progress = { update.progress }, modifier = Modifier.fillMaxWidth())
+                    }
+                    if (update.failed) {
+                        Text(
+                            stringResource(R.string.update_failed),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            }
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             SectionTitle(stringResource(R.string.settings_account))

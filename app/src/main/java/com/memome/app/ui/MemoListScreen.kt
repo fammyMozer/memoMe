@@ -100,6 +100,8 @@ fun MemoListScreen(
     onDelete: (Memo) -> Unit,
     onLeave: (Memo) -> Unit,
     myUid: String,
+    names: Map<String, String>,
+    onOpenTrash: () -> Unit,
     onOpenSettings: () -> Unit,
     update: UpdateState,
     onUpdate: () -> Unit,
@@ -190,6 +192,13 @@ fun MemoListScreen(
                                 enabled = false,
                             )
                             DropdownMenuItem(
+                                text = { Text(stringResource(R.string.trash)) },
+                                onClick = {
+                                    menuOpen = false
+                                    onOpenTrash()
+                                },
+                            )
+                            DropdownMenuItem(
                                 text = { Text(stringResource(R.string.settings)) },
                                 onClick = {
                                     menuOpen = false
@@ -257,6 +266,7 @@ fun MemoListScreen(
                     memo = memo,
                     myEmail = email,
                     isOwner = memo.isOwner(myUid),
+                    names = names,
                     onClick = { onOpen(memo) },
                     onToggleItem = { itemId -> onToggleItem(memo, itemId) },
                     onRemove = { toRemove = memo },
@@ -328,6 +338,7 @@ private fun MemoCard(
     memo: Memo,
     myEmail: String,
     isOwner: Boolean,
+    names: Map<String, String>,
     onClick: () -> Unit,
     onToggleItem: (String) -> Unit,
     onRemove: () -> Unit,
@@ -435,7 +446,7 @@ private fun MemoCard(
             Row {
                 others.take(4).forEachIndexed { index, person ->
                     Box(modifier = Modifier.offset(x = (-8 * index).dp)) {
-                        Avatar(email = person, ink = ink, bg = bg, size = 26)
+                        Avatar(email = person, ink = ink, bg = bg, size = 26, name = names[person.lowercase()])
                     }
                 }
             }

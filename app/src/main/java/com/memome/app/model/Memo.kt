@@ -26,7 +26,12 @@ data class Memo(
     val snoozeMinutes: Int = DEFAULT_SNOOZE,
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
+    /** When the memo was moved to the trash, or null if it is not deleted. */
+    val deletedAt: Long? = null,
 ) {
+    val isDeleted: Boolean
+        get() = deletedAt != null
+
     val isList: Boolean
         get() = type == TYPE_LIST
 
@@ -69,6 +74,7 @@ data class Memo(
         map["snoozeMinutes"] = snoozeMinutes
         map["createdAt"] = createdAt
         map["updatedAt"] = updatedAt
+        map["deletedAt"] = deletedAt
         return map
     }
 
@@ -109,6 +115,7 @@ data class Memo(
                 snoozeMinutes = (doc.getLong("snoozeMinutes") ?: DEFAULT_SNOOZE.toLong()).toInt(),
                 createdAt = doc.getLong("createdAt") ?: 0L,
                 updatedAt = doc.getLong("updatedAt") ?: 0L,
+                deletedAt = doc.getLong("deletedAt"),
             )
         }
     }
