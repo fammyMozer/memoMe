@@ -150,4 +150,10 @@
     <string name="backup_done">הגיבוי נשמר בדרייב</string>
     <string name="backup_failed">לא הצלחנו להתחבר לגוגל דרייב. כדאי לבדוק את החיבור לאינטרנט ולנסות שוב.</string>
     <string name="backup_none_found">עדיין אין גיבויים בדרייב</string>
+    <string name="settings_crescendo">צלצול מתגבר</string>
+    <string name="settings_crescendo_desc">מתחיל בשקט ומגיע לעוצמה מלאה תוך כ-30 שניות</string>
+    <string name="settings_respect_silent">לכבד מצב שקט</string>
+    <string name="settings_respect_silent_desc">כשהטלפון על שקט, התזכורת תופיע בלי צליל. כשהוא על רטט, היא רק תרטוט.</string>
+    <string name="share_contacts">אנשי הקשר שלך</string>
+    <string name="share_or_email">או הקלדת מייל</string>
 </resources>

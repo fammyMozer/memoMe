@@ -99,6 +99,7 @@ import com.memome.app.model.Memo
 import com.memome.app.model.UserSettings
 import com.memome.app.ui.theme.MEMO_COLORS
 import com.memome.app.ui.theme.background
+import com.memome.app.ui.theme.header
 import com.memome.app.ui.theme.memoColor
 import com.memome.app.ui.theme.text
 
@@ -138,6 +139,7 @@ fun EditMemoScreen(
     myEmail: String,
     myUid: String,
     names: Map<String, String>,
+    contacts: List<String>,
     onClose: (Memo?, SoundChoice?) -> Unit,
     onDelete: (Memo) -> Unit,
     onLeave: (Memo) -> Unit,
@@ -297,16 +299,16 @@ fun EditMemoScreen(
                                 modifier = Modifier
                                     .size(40.dp)
                                     .clip(CircleShape)
-                                    .background(c.background())
+                                    .background(c.deep)
                                     .border(
-                                        if (selected) 3.dp else 1.dp,
-                                        if (selected) ink else ink.copy(alpha = 0.25f),
+                                        if (selected) 3.dp else 0.dp,
+                                        if (selected) ink else Color.Transparent,
                                         CircleShape,
                                     )
                                     .clickable { colorKey = c.key },
                             ) {
                                 if (selected) {
-                                    Icon(Icons.Filled.Check, contentDescription = null, tint = c.text(), modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -328,8 +330,7 @@ fun EditMemoScreen(
                                 Modifier
                                     .size(18.dp)
                                     .clip(CircleShape)
-                                    .background(bg)
-                                    .border(2.dp, ink, CircleShape),
+                                    .background(color.deep),
                             )
                         },
                     )
@@ -360,11 +361,16 @@ fun EditMemoScreen(
                 value = title,
                 onValueChange = { title = it },
                 hint = stringResource(R.string.title_hint),
-                textColor = ink,
-                textSizeSp = 26f,
+                textColor = Color.White,
+                textSizeSp = 24f,
                 bold = true,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(color.header()),
             )
+            Spacer(Modifier.height(6.dp))
 
             if (!initial.isList) {
                 NativeTextField(
@@ -432,9 +438,9 @@ fun EditMemoScreen(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(ink),
+                                .background(color.deep),
                         ) {
-                            Icon(Icons.Filled.Notifications, contentDescription = null, tint = bg, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Filled.Notifications, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -592,8 +598,38 @@ fun EditMemoScreen(
             icon = { Icon(Icons.Filled.Person, contentDescription = null) },
             title = { Text(stringResource(R.string.share_title)) },
             text = {
-                Column {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(stringResource(R.string.share_explain), fontSize = 14.sp)
+                    val choices = contacts.filter { c -> members.none { it.equals(c, ignoreCase = true) } }
+                    if (choices.isNotEmpty()) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(stringResource(R.string.share_contacts), fontWeight = FontWeight.Bold)
+                        for (contact in choices) {
+                            val contactName = names[contact.lowercase()]
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable {
+                                        members.add(contact)
+                                        shareDialog = false
+                                    }
+                                    .padding(vertical = 8.dp),
+                            ) {
+                                Avatar(email = contact, ink = color.deep, bg = Color.White, name = contactName)
+                                Spacer(Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    if (!contactName.isNullOrBlank()) {
+                                        Text(contactName, fontWeight = FontWeight.Bold, maxLines = 1)
+                                    }
+                                    Text(contact, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(stringResource(R.string.share_or_email), fontWeight = FontWeight.Bold)
+                    }
                     Spacer(Modifier.height(12.dp))
                     OutlinedTextField(
                         value = email,

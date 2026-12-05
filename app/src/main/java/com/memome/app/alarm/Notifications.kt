@@ -88,6 +88,19 @@ object Notifications {
     /** The sound to play for this memo: its own sound if chosen, otherwise the general one. */
     fun soundUriFor(ctx: Context, memoId: String): Uri? = memoSound(ctx, memoId)?.first ?: soundUri(ctx)
 
+    fun crescendo(ctx: Context): Boolean = prefs(ctx).getBoolean("crescendo", true)
+
+    fun setCrescendo(ctx: Context, on: Boolean) {
+        prefs(ctx).edit().putBoolean("crescendo", on).commit()
+    }
+
+    /** When on, a phone set to silent stays silent (and a phone set to vibrate only vibrates). */
+    fun respectSilent(ctx: Context): Boolean = prefs(ctx).getBoolean("respect_silent", false)
+
+    fun setRespectSilent(ctx: Context, on: Boolean) {
+        prefs(ctx).edit().putBoolean("respect_silent", on).commit()
+    }
+
     fun vibrate(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_VIBRATE, true)
 
     fun setVibrate(ctx: Context, on: Boolean) {

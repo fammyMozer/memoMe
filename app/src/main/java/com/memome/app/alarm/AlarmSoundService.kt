@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
@@ -55,11 +56,23 @@ class AlarmSoundService : Service() {
             AlarmStore.get(this, previous)?.let { Notifications.showSilent(this, it) }
         }
 
-        stopSound()
-        startSound(entry.memoId)
-        if (Notifications.vibrate(this)) startVibration()
-
         handler.removeCallbacksAndMessages(null)
+        stopSound()
+        var playSound = true
+        var allowVibration = true
+        if (Notifications.respectSilent(this)) {
+            when (getSystemService(AudioManager::class.java)?.ringerMode) {
+                AudioManager.RINGER_MODE_SILENT -> {
+                    playSound = false
+                    allowVibration = false
+                }
+                AudioManager.RINGER_MODE_VIBRATE -> playSound = false
+                else -> {}
+            }
+        }
+        if (playSound) startSound(entry.memoId)
+        if (allowVibration && Notifications.vibrate(this)) startVibration()
+
         handler.postDelayed({ timeOut(key) }, RING_MILLIS)
         return START_NOT_STICKY
     }
@@ -83,12 +96,35 @@ class AlarmSoundService : Service() {
             mp.setDataSource(this, uri)
             mp.isLooping = true
             mp.prepare()
+            if (Notifications.crescendo(this)) {
+                mp.setVolume(RAMP_START, RAMP_START)
+                rampStep = 0
+            }
             mp.start()
             player = mp
+            if (Notifications.crescendo(this)) handler.postDelayed(rampRunnable, RAMP_INTERVAL)
             true
         } catch (e: Exception) {
             mp.release()
             false
+        }
+    }
+
+    private var rampStep = 0
+
+    /** Raises the volume a little every second, from quiet to full in about 30 seconds. */
+    private val rampRunnable: Runnable = object : Runnable {
+        override fun run() {
+            val mp = player ?: return
+            rampStep++
+            val fraction = (rampStep.toFloat() / RAMP_STEPS).coerceAtMost(1f)
+            val volume = RAMP_START + (1f - RAMP_START) * fraction
+            try {
+                mp.setVolume(volume, volume)
+            } catch (e: Exception) {
+                return
+            }
+            if (fraction < 1f) handler.postDelayed(this, RAMP_INTERVAL)
         }
     }
 
@@ -105,6 +141,7 @@ class AlarmSoundService : Service() {
     }
 
     private fun stopSound() {
+        handler.removeCallbacks(rampRunnable)
         try {
             player?.stop()
         } catch (e: Exception) {
@@ -134,6 +171,9 @@ class AlarmSoundService : Service() {
 
     companion object {
         private const val RING_MILLIS = 5 * 60 * 1000L
+        private const val RAMP_START = 0.05f
+        private const val RAMP_STEPS = 30
+        private const val RAMP_INTERVAL = 1000L
 
         /** Key of the reminder that is ringing now, if any. */
         @Volatile

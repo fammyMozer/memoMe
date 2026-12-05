@@ -82,6 +82,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.memome.app.R
 import com.memome.app.model.Memo
 import com.memome.app.ui.theme.background
+import com.memome.app.ui.theme.header
 import com.memome.app.ui.theme.memoColor
 import com.memome.app.ui.theme.text
 import java.time.LocalDate
@@ -347,17 +348,13 @@ private fun MemoCard(
     val color = memoColor(memo.color)
     val bg = color.background()
     val ink = color.text()
-    val isPlain = memo.color == "default"
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
             .background(bg)
-            .then(
-                if (isPlain) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(22.dp)) else Modifier,
-            )
-            .combinedClickable(onClick = onClick, onLongClick = { cardMenu = true })
-            .padding(14.dp),
+            .border(1.dp, color.deep.copy(alpha = 0.18f), RoundedCornerShape(22.dp))
+            .combinedClickable(onClick = onClick, onLongClick = { cardMenu = true }),
     ) {
         DropdownMenu(expanded = cardMenu, onDismissRequest = { cardMenu = false }) {
             DropdownMenuItem(
@@ -370,9 +367,19 @@ private fun MemoCard(
             )
         }
         if (memo.title.isNotBlank()) {
-            Text(memo.title, color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, lineHeight = 22.sp)
-            Spacer(Modifier.height(4.dp))
+            Text(
+                memo.title,
+                color = Color.White,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 21.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(color.header())
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            )
         }
+        Column(modifier = Modifier.padding(14.dp)) {
         if (memo.isList) {
             for (item in memo.items.take(6)) {
                 Row(
@@ -428,10 +435,10 @@ private fun MemoCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(if (mine) ink else ink.copy(alpha = 0.12f))
+                    .background(if (mine) color.deep else ink.copy(alpha = 0.1f))
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             ) {
-                val pillText = if (mine) bg else ink
+                val pillText = if (mine) Color.White else ink
                 Icon(Icons.Filled.Notifications, contentDescription = null, tint = pillText, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(4.dp))
                 Text(friendlyTime(reminder), color = pillText, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -446,10 +453,11 @@ private fun MemoCard(
             Row {
                 others.take(4).forEachIndexed { index, person ->
                     Box(modifier = Modifier.offset(x = (-8 * index).dp)) {
-                        Avatar(email = person, ink = ink, bg = bg, size = 26, name = names[person.lowercase()])
+                        Avatar(email = person, ink = color.deep, bg = bg, size = 26, name = names[person.lowercase()])
                     }
                 }
             }
+        }
         }
     }
 }

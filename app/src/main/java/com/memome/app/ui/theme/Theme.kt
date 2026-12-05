@@ -87,23 +87,31 @@ fun MemoTheme(content: @Composable () -> Unit) {
     )
 }
 
-/** Background colors a memo can have, like sticky notes. */
-data class MemoColor(val key: String, val light: Color, val dark: Color, val ink: Color)
+/**
+ * Colors a memo can have. Each has a deep tone (title band, white text)
+ * and a very light tint (the note body, black text).
+ */
+data class MemoColor(val key: String, val deep: Color, val tint: Color, val darkBody: Color)
 
 val MEMO_COLORS: List<MemoColor> = listOf(
-    MemoColor("default", Color(0xFFFFFFFF), Color(0xFF2B2022), Color(0xFF4A0F17)),
-    MemoColor("yellow", Color(0xFFFFE299), Color(0xFF5C4300), Color(0xFF412402)),
-    MemoColor("peach", Color(0xFFF9CDB9), Color(0xFF6B3420), Color(0xFF4A1B0C)),
-    MemoColor("pink", Color(0xFFF6CADA), Color(0xFF6A2840), Color(0xFF4B1528)),
-    MemoColor("mint", Color(0xFFB7EAD7), Color(0xFF1E5446), Color(0xFF04342C)),
-    MemoColor("sky", Color(0xFFC5DDF6), Color(0xFF1E4466), Color(0xFF042C53)),
-    MemoColor("lavender", Color(0xFFD9D6F8), Color(0xFF3A3478), Color(0xFF26215C)),
+    MemoColor("default", Color(0xFF4A0F17), Color(0xFFFFF7F6), Color(0xFF2B2022)),
+    MemoColor("yellow", Color(0xFF8A6100), Color(0xFFFFF8E1), Color(0xFF3A3020)),
+    MemoColor("peach", Color(0xFFA8441F), Color(0xFFFFF0EA), Color(0xFF3B2620)),
+    MemoColor("pink", Color(0xFF9C2E5A), Color(0xFFFFEEF4), Color(0xFF3A2129)),
+    MemoColor("mint", Color(0xFF1E6B52), Color(0xFFEAF8F2), Color(0xFF1F3029)),
+    MemoColor("sky", Color(0xFF1F5A99), Color(0xFFEBF3FD), Color(0xFF1E2A38)),
+    MemoColor("lavender", Color(0xFF4B3F99), Color(0xFFF1F0FD), Color(0xFF26233A)),
 )
 
 fun memoColor(key: String): MemoColor = MEMO_COLORS.firstOrNull { it.key == key } ?: MEMO_COLORS[0]
 
+/** The note body: a very light tint (a dark tone in dark mode). */
 @Composable
-fun MemoColor.background(): Color = if (isSystemInDarkTheme()) dark else light
+fun MemoColor.background(): Color = if (isSystemInDarkTheme()) darkBody else tint
 
+/** Text on the note body: black (light text in dark mode). */
 @Composable
-fun MemoColor.text(): Color = if (isSystemInDarkTheme()) Color(0xFFF5F0E6) else ink
+fun MemoColor.text(): Color = if (isSystemInDarkTheme()) Color(0xFFF5F0E6) else Color(0xFF1A1A1A)
+
+/** The title band: the deep tone, with white text. */
+fun MemoColor.header(): Color = deep

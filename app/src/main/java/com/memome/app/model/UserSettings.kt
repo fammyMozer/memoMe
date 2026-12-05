@@ -7,11 +7,14 @@ data class UserSettings(
     val defaultHour: Int = 9,
     val defaultMinute: Int = 0,
     val defaultSnooze: Int = Memo.DEFAULT_SNOOZE,
+    /** People this user shared with (emails), shown as quick choices when sharing. */
+    val contacts: List<String> = emptyList(),
 ) {
     fun toMap(): Map<String, Any> = mapOf(
         "defaultHour" to defaultHour,
         "defaultMinute" to defaultMinute,
         "defaultSnooze" to defaultSnooze,
+        "contacts" to contacts,
     )
 
     companion object {
@@ -21,6 +24,7 @@ data class UserSettings(
                 defaultHour = (doc.getLong("defaultHour") ?: 9L).toInt().coerceIn(0, 23),
                 defaultMinute = (doc.getLong("defaultMinute") ?: 0L).toInt().coerceIn(0, 59),
                 defaultSnooze = (doc.getLong("defaultSnooze") ?: Memo.DEFAULT_SNOOZE.toLong()).toInt(),
+                contacts = (doc.get("contacts") as? List<*>)?.filterIsInstance<String>() ?: emptyList(),
             )
         }
     }

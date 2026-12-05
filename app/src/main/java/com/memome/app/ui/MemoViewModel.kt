@@ -228,6 +228,23 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
 
     fun myEmail(): String = auth.currentUser?.email ?: ""
 
+    /** Everyone I shared with, or who shared with me (not me). */
+    fun contacts(memos: List<Memo>, settings: UserSettings): List<String> {
+        val me = myEmail().lowercase()
+        val all = settings.contacts.map { it.lowercase() } + memos.flatMap { it.members }.map { it.lowercase() }
+        return all.filter { it.isNotBlank() && it != me }.distinct()
+    }
+
+    /** Saves new people from a memo's members to my contacts (kept in the cloud). */
+    private fun rememberContacts(members: List<String>) {
+        val me = myEmail().lowercase()
+        val current = _settings.value
+        val known = current.contacts.map { it.lowercase() }.toSet()
+        val added = members.map { it.lowercase() }.filter { it != me && it !in known }
+        if (added.isEmpty()) return
+        saveSettings(current.copy(contacts = current.contacts + added))
+    }
+
     /** Saves the memo and returns its id. */
     fun save(memo: Memo): String? {
         val u = auth.currentUser ?: return null
@@ -248,6 +265,7 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
             updatedAt = now,
         )
         ref.set(toSave.toMap())
+        rememberContacts(toSave.members)
         return ref.id
     }
 

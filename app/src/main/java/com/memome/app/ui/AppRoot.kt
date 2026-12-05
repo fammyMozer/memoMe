@@ -91,6 +91,7 @@ fun AppRoot(vm: MemoViewModel) {
             myEmail = currentUser.email ?: "",
             myUid = currentUser.uid,
             names = names,
+            contacts = vm.contacts(memos, settings),
             onClose = { result, sound ->
                 val id = if (result != null) vm.save(result) else memo.id
                 if (sound != null && !id.isNullOrBlank()) {

@@ -79,6 +79,8 @@ fun SettingsScreen(
     var soundSheet by remember { mutableStateOf(false) }
     var previewing by remember { mutableStateOf(false) }
     var vibrate by remember { mutableStateOf(Notifications.vibrate(ctx)) }
+    var crescendo by remember { mutableStateOf(Notifications.crescendo(ctx)) }
+    var respectSilent by remember { mutableStateOf(Notifications.respectSilent(ctx)) }
 
     DisposableEffect(Unit) {
         onDispose { SoundPreview.stop() }
@@ -205,6 +207,26 @@ fun SettingsScreen(
                 )
             }
 
+            SwitchRow(
+                title = stringResource(R.string.settings_crescendo),
+                description = stringResource(R.string.settings_crescendo_desc),
+                checked = crescendo,
+                onChange = {
+                    crescendo = it
+                    Notifications.setCrescendo(ctx, it)
+                },
+            )
+
+            SwitchRow(
+                title = stringResource(R.string.settings_respect_silent),
+                description = stringResource(R.string.settings_respect_silent_desc),
+                checked = respectSilent,
+                onChange = {
+                    respectSilent = it
+                    Notifications.setRespectSilent(ctx, it)
+                },
+            )
+
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             SectionTitle(stringResource(R.string.backup_title))
             BackupSection()
@@ -293,6 +315,26 @@ fun SettingsScreen(
                 TextButton(onClick = { timeDialog = false }) { Text(stringResource(R.string.cancel)) }
             },
         )
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, description: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
 
