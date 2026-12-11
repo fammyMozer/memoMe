@@ -158,4 +158,9 @@
     <string name="share_or_email">או הקלדת מייל</string>
     <string name="sound_button">צליל</string>
     <string name="change">שינוי</string>
+    <string name="export_title">שליחה או שמירה של עותק</string>
+    <string name="export_email">שליחה במייל</string>
+    <string name="export_file">שמירה כקובץ בטלפון</string>
+    <string name="export_saved">הקובץ נשמר</string>
+    <string name="export_failed">לא הצלחנו להשלים את הפעולה. כדאי לנסות שוב.</string>
 </resources>

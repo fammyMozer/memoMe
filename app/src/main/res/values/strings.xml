@@ -159,4 +159,9 @@
     <string name="share_or_email">Or enter an email</string>
     <string name="sound_button">Sound</string>
     <string name="change">Change</string>
+    <string name="export_title">Send or save a copy</string>
+    <string name="export_email">Send by email</string>
+    <string name="export_file">Save as a file on the phone</string>
+    <string name="export_saved">File saved</string>
+    <string name="export_failed">Could not complete. Try again.</string>
 </resources>

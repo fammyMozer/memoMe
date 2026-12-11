@@ -3,6 +3,12 @@
 package com.memome.app.ui
 
 import androidx.activity.compose.BackHandler
+import android.content.Intent
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.filled.Done
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -51,6 +57,7 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
@@ -598,6 +605,39 @@ fun EditMemoScreen(
         )
     }
 
+    // ---- Export: email and save as a text file (uses what is on screen now) ----
+    val reminderWord = stringResource(R.string.reminder_title)
+    fun exportTitle(): String = title.trim().ifBlank { "memoMe" }
+    fun exportText(): String {
+        val sb = StringBuilder()
+        if (title.isNotBlank()) sb.append(title.trim()).append("\n\n")
+        if (initial.isList) {
+            for (item in items) {
+                if (item.text.isBlank()) continue
+                sb.append(if (item.done) "☑ " else "☐ ").append(item.text).append("\n")
+            }
+        } else {
+            sb.append(text.trim()).append("\n")
+        }
+        val at = reminderAt
+        if (at != null) {
+            sb.append("\n").append(reminderWord).append(": ").append(formatDateTime(at)).append("\n")
+        }
+        return sb.toString().trim()
+    }
+    val savedMsg = stringResource(R.string.export_saved)
+    val failedMsg = stringResource(R.string.export_failed)
+    val saveFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) {
+            try {
+                ctx.contentResolver.openOutputStream(uri)?.use { it.write(exportText().toByteArray(Charsets.UTF_8)) }
+                Toast.makeText(ctx, savedMsg, Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(ctx, failedMsg, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     if (shareDialog) {
         var email by remember { mutableStateOf("") }
         var error by remember { mutableStateOf(false) }
@@ -653,6 +693,27 @@ fun EditMemoScreen(
                     )
                     if (error) {
                         Text(stringResource(R.string.share_invalid), color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+                    HorizontalDivider()
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(R.string.export_title), fontWeight = FontWeight.Bold)
+                    ExportRow(icon = Icons.Filled.Email, label = stringResource(R.string.export_email)) {
+                        shareDialog = false
+                        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
+                            .putExtra(Intent.EXTRA_SUBJECT, exportTitle())
+                            .putExtra(Intent.EXTRA_TEXT, exportText())
+                        try {
+                            ctx.startActivity(intent)
+                        } catch (e: Exception) {
+                            Toast.makeText(ctx, failedMsg, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                    ExportRow(icon = Icons.Filled.Done, label = stringResource(R.string.export_file)) {
+                        shareDialog = false
+                        val safe = exportTitle().replace(Regex("[\\\\/:*?\"<>|]"), " ").take(60)
+                        saveFile.launch("$safe.txt")
                     }
                 }
             },
@@ -751,6 +812,22 @@ private fun ChecklistRow(
         IconButton(onClick = onRemove) {
             Icon(Icons.Filled.Close, contentDescription = null, tint = ink.copy(alpha = 0.6f))
         }
+    }
+}
+
+@Composable
+private fun ExportRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable { onClick() }
+            .padding(vertical = 12.dp),
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(label)
     }
 }
 
