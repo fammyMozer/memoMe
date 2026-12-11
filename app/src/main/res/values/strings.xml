@@ -124,7 +124,7 @@
     <string name="preview_stop">Stop the sound</string>
     <string name="preview_desc">Plays at alarm volume, the way the reminder will ring</string>
     <string name="sound_general">General sound (from settings)</string>
-    <string name="sound_label">Sound:</string>
+    <string name="sound_label">Reminder sound</string>
     <string name="trash">Trash</string>
     <string name="trash_hint">Deleted memos stay here for 30 days, then they are deleted for good.</string>
     <string name="trash_empty">The trash is empty</string>
@@ -157,4 +157,6 @@
     <string name="settings_respect_silent_desc">When the phone is on silent, show the reminder without sound. On vibrate, only vibrate.</string>
     <string name="share_contacts">Your contacts</string>
     <string name="share_or_email">Or enter an email</string>
+    <string name="sound_button">Sound</string>
+    <string name="change">Change</string>
 </resources>

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -319,6 +321,7 @@ fun EditMemoScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
                     BarButton(
@@ -472,28 +475,33 @@ fun EditMemoScreen(
                                 fontSize = 13.sp,
                             )
                         }
+                        if (ringMe) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .padding(end = 8.dp)
+                                    .widthIn(max = 150.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(color.deep.copy(alpha = 0.12f))
+                                    .clickable { soundSheet = true }
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                            ) {
+                                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = color.deep, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    if (soundChoice == null && initialSound == null) stringResource(R.string.sound_button) else soundLabel,
+                                    color = color.deep,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                         Switch(checked = ringMe, onCheckedChange = { ringMe = it })
                     }
 
                     if (ringMe) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { soundSheet = true }
-                                .padding(vertical = 8.dp),
-                        ) {
-                            Text(stringResource(R.string.sound_label), color = ink)
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                soundLabel,
-                                color = ink,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.snooze_default), color = ink)
                             Box {

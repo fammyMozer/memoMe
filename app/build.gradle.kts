@@ -6,7 +6,7 @@ plugins {
 }
 
 /** The version people see. Raise the middle number for new features, the last one for fixes. */
-val appVersion = "0.6.0"
+val appVersion = "0.6.1"
 val buildNumber = (System.getenv("VERSION_CODE") ?: "1").toInt()
 val keystorePath: String? = System.getenv("KEYSTORE_PATH")
 
