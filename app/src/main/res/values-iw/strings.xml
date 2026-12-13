@@ -163,4 +163,12 @@
     <string name="export_file">שמירה כקובץ בטלפון</string>
     <string name="export_saved">הקובץ נשמר</string>
     <string name="export_failed">לא הצלחנו להשלים את הפעולה. כדאי לנסות שוב.</string>
+    <string name="search">חיפוש</string>
+    <string name="search_hint">חיפוש בפתקים</string>
+    <string name="search_none">לא נמצאו פתקים מתאימים</string>
+    <string name="titles_only">כותרות בלבד</string>
+    <string name="pinned">נעוצים</string>
+    <string name="others">כל השאר</string>
+    <string name="pin">נעיצה למעלה</string>
+    <string name="unpin">ביטול נעיצה</string>
 </resources>

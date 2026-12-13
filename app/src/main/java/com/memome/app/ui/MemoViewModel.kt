@@ -179,6 +179,16 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun togglePin(memo: Memo) {
+        val current = _settings.value
+        val pinned = if (memo.id in current.pinned) current.pinned - memo.id else current.pinned + memo.id
+        saveSettings(current.copy(pinned = pinned))
+    }
+
+    fun setCompact(on: Boolean) {
+        saveSettings(_settings.value.copy(compact = on))
+    }
+
     fun openTrash() {
         _showTrash.value = true
     }

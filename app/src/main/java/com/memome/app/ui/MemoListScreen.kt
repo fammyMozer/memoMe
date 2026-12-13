@@ -32,6 +32,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridScope
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
@@ -70,6 +76,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -103,6 +111,10 @@ fun MemoListScreen(
     myUid: String,
     names: Map<String, String>,
     onOpenTrash: () -> Unit,
+    pinned: Set<String>,
+    compact: Boolean,
+    onTogglePin: (Memo) -> Unit,
+    onToggleCompact: () -> Unit,
     onOpenSettings: () -> Unit,
     update: UpdateState,
     onUpdate: () -> Unit,
@@ -110,6 +122,20 @@ fun MemoListScreen(
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var toRemove by remember { mutableStateOf<Memo?>(null) }
+    var searchOpen by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val q = query.trim()
+    val shown = if (q.isEmpty()) {
+        memos
+    } else {
+        memos.filter { m ->
+            m.title.contains(q, ignoreCase = true) ||
+                m.text.contains(q, ignoreCase = true) ||
+                m.items.any { it.text.contains(q, ignoreCase = true) }
+        }
+    }
+    val pinnedMemos = shown.filter { it.id in pinned }
+    val otherMemos = shown.filter { it.id !in pinned }
     val today = LocalDate.now(ZoneId.systemDefault())
     val zone = ZoneId.systemDefault()
     val todayCount = memos.count { m ->
@@ -170,6 +196,22 @@ fun MemoListScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    HeaderButton(
+                        icon = Icons.Filled.Search,
+                        active = searchOpen,
+                        description = stringResource(R.string.search),
+                    ) {
+                        searchOpen = !searchOpen
+                        if (!searchOpen) query = ""
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    HeaderButton(
+                        icon = Icons.Filled.List,
+                        active = compact,
+                        description = stringResource(R.string.titles_only),
+                        onClick = onToggleCompact,
+                    )
+                    Spacer(Modifier.width(8.dp))
                     Box {
                         Box(
                             contentAlignment = Alignment.Center,
@@ -213,6 +255,40 @@ fun MemoListScreen(
                                     onSignOut()
                                 },
                             )
+                        }
+                    }
+                }
+            }
+
+            if (searchOpen) {
+                item(span = StaggeredGridItemSpan.FullLine) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainer),
+                    ) {
+                        Icon(
+                            Icons.Filled.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 12.dp, end = 12.dp),
+                        )
+                        NativeTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            hint = stringResource(R.string.search_hint),
+                            textColor = MaterialTheme.colorScheme.onSurface,
+                            textSizeSp = 17f,
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = {
+                            query = ""
+                            searchOpen = false
+                        }) {
+                            Icon(Icons.Filled.Close, contentDescription = null)
                         }
                     }
                 }
@@ -262,17 +338,63 @@ fun MemoListScreen(
                 }
             }
 
-            items(memos, key = { it.id }) { memo ->
-                MemoCard(
-                    memo = memo,
-                    myEmail = email,
-                    isOwner = memo.isOwner(myUid),
-                    names = names,
-                    onClick = { onOpen(memo) },
-                    onToggleItem = { itemId -> onToggleItem(memo, itemId) },
-                    onRemove = { toRemove = memo },
-                )
+            if (memos.isNotEmpty() && shown.isEmpty()) {
+                item(span = StaggeredGridItemSpan.FullLine) {
+                    Text(
+                        stringResource(R.string.search_none),
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
+                    )
+                }
             }
+
+            fun LazyStaggeredGridScope.memoSection(list: List<Memo>) {
+                items(
+                    list,
+                    key = { it.id },
+                    span = if (compact) ({ _: Memo -> StaggeredGridItemSpan.FullLine }) else null,
+                ) { memo ->
+                    if (compact) {
+                        CompactRow(
+                            memo = memo,
+                            myEmail = email,
+                            isOwner = memo.isOwner(myUid),
+                            isPinned = memo.id in pinned,
+                            onClick = { onOpen(memo) },
+                            onTogglePin = { onTogglePin(memo) },
+                            onRemove = { toRemove = memo },
+                        )
+                    } else {
+                        MemoCard(
+                            memo = memo,
+                            myEmail = email,
+                            isOwner = memo.isOwner(myUid),
+                            isPinned = memo.id in pinned,
+                            names = names,
+                            onClick = { onOpen(memo) },
+                            onToggleItem = { itemId -> onToggleItem(memo, itemId) },
+                            onTogglePin = { onTogglePin(memo) },
+                            onRemove = { toRemove = memo },
+                        )
+                    }
+                }
+            }
+
+            if (pinnedMemos.isNotEmpty()) {
+                item(key = "label_pinned", span = StaggeredGridItemSpan.FullLine) {
+                    SectionLabelRow(stringResource(R.string.pinned))
+                }
+                memoSection(pinnedMemos)
+                if (otherMemos.isNotEmpty()) {
+                    item(key = "label_others", span = StaggeredGridItemSpan.FullLine) {
+                        SectionLabelRow(stringResource(R.string.others))
+                    }
+                }
+            }
+            memoSection(otherMemos)
         }
     }
 
@@ -339,9 +461,11 @@ private fun MemoCard(
     memo: Memo,
     myEmail: String,
     isOwner: Boolean,
+    isPinned: Boolean,
     names: Map<String, String>,
     onClick: () -> Unit,
     onToggleItem: (String) -> Unit,
+    onTogglePin: () -> Unit,
     onRemove: () -> Unit,
 ) {
     var cardMenu by remember { mutableStateOf(false) }
@@ -356,17 +480,21 @@ private fun MemoCard(
             .border(1.dp, color.deep.copy(alpha = 0.18f), RoundedCornerShape(22.dp))
             .combinedClickable(onClick = onClick, onLongClick = { cardMenu = true }),
     ) {
-        DropdownMenu(expanded = cardMenu, onDismissRequest = { cardMenu = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(if (isOwner) R.string.delete else R.string.leave_memo)) },
-                leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
-                onClick = {
-                    cardMenu = false
-                    onRemove()
-                },
-            )
-        }
-        if (memo.title.isNotBlank()) {
+        MemoMenu(
+            expanded = cardMenu,
+            onDismiss = { cardMenu = false },
+            isOwner = isOwner,
+            isPinned = isPinned,
+            onTogglePin = onTogglePin,
+            onRemove = onRemove,
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(color.header())
+                .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        ) {
             Text(
                 memo.title,
                 color = Color.White,
@@ -374,9 +502,14 @@ private fun MemoCard(
                 fontWeight = FontWeight.Bold,
                 lineHeight = 21.sp,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .background(color.header())
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .weight(1f)
+                    .padding(vertical = 6.dp),
+            )
+            PinToggle(
+                pinned = isPinned,
+                onColor = PIN_ON_DARK,
+                offColor = Color.White.copy(alpha = 0.35f),
+                onClick = onTogglePin,
             )
         }
         Column(modifier = Modifier.padding(14.dp)) {
@@ -459,6 +592,163 @@ private fun MemoCard(
             }
         }
         }
+    }
+}
+
+@Composable
+private fun HeaderButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    active: Boolean,
+    description: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(if (active) MaterialTheme.colorScheme.primary else Color.Transparent)
+            .clickable { onClick() },
+    ) {
+        Icon(
+            icon,
+            contentDescription = description,
+            tint = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+private val PIN_ON_DARK = Color(0xFFFFD54F)
+
+/** Pin button: grey when off, colored when on. Tapping it pins or unpins without opening the memo. */
+@Composable
+private fun PinToggle(pinned: Boolean, onColor: Color, offColor: Color, onClick: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .clickable { onClick() },
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_pin),
+            contentDescription = stringResource(if (pinned) R.string.unpin else R.string.pin),
+            tint = if (pinned) onColor else offColor,
+            modifier = Modifier
+                .size(20.dp)
+                .rotate(if (pinned) 0f else 30f),
+        )
+    }
+}
+
+@Composable
+private fun SectionLabelRow(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp),
+    )
+}
+
+/** Long-press menu of a memo: pin / unpin, delete (or leave). */
+@Composable
+private fun MemoMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    isOwner: Boolean,
+    isPinned: Boolean,
+    onTogglePin: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(
+            text = { Text(stringResource(if (isOwner) R.string.delete else R.string.leave_memo)) },
+            leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+            onClick = {
+                onDismiss()
+                onRemove()
+            },
+        )
+    }
+}
+
+/** One-line version of a memo for the titles-only view. */
+@Composable
+private fun CompactRow(
+    memo: Memo,
+    myEmail: String,
+    isOwner: Boolean,
+    isPinned: Boolean,
+    onClick: () -> Unit,
+    onTogglePin: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    var rowMenu by remember { mutableStateOf(false) }
+    val color = memoColor(memo.color)
+    val bg = color.background()
+    val ink = color.text()
+    val label = memo.title.ifBlank {
+        if (memo.isList) memo.items.firstOrNull { it.text.isNotBlank() }?.text ?: "" else memo.text.lineSequence().firstOrNull() ?: ""
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(bg)
+            .border(1.dp, color.deep.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
+            .combinedClickable(onClick = onClick, onLongClick = { rowMenu = true })
+            .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+    ) {
+        MemoMenu(
+            expanded = rowMenu,
+            onDismiss = { rowMenu = false },
+            isOwner = isOwner,
+            isPinned = isPinned,
+            onTogglePin = onTogglePin,
+            onRemove = onRemove,
+        )
+        Box(
+            Modifier
+                .size(12.dp)
+                .clip(CircleShape)
+                .background(color.deep),
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            label.ifBlank { "…" },
+            color = ink,
+            fontWeight = FontWeight.Bold,
+            fontSize = 16.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        val reminder = memo.reminderAt
+        if (reminder != null) {
+            val mine = memo.ringFor == null || memo.ringFor.any { it.equals(myEmail, ignoreCase = true) }
+            Spacer(Modifier.width(8.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (mine) color.deep else ink.copy(alpha = 0.1f))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                val pillText = if (mine) Color.White else ink
+                Icon(Icons.Filled.Notifications, contentDescription = null, tint = pillText, modifier = Modifier.size(13.dp))
+                Spacer(Modifier.width(3.dp))
+                Text(friendlyTime(reminder), color = pillText, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+        }
+        Spacer(Modifier.width(4.dp))
+        PinToggle(
+            pinned = isPinned,
+            onColor = color.deep,
+            offColor = ink.copy(alpha = 0.22f),
+            onClick = onTogglePin,
+        )
     }
 }
 
