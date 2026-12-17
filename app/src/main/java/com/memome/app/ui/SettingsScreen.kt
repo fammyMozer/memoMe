@@ -81,6 +81,7 @@ fun SettingsScreen(
     var vibrate by remember { mutableStateOf(Notifications.vibrate(ctx)) }
     var crescendo by remember { mutableStateOf(Notifications.crescendo(ctx)) }
     var respectSilent by remember { mutableStateOf(Notifications.respectSilent(ctx)) }
+    var swipeAction by remember { mutableStateOf(Notifications.swipeAction(ctx)) }
 
     DisposableEffect(Unit) {
         onDispose { SoundPreview.stop() }
@@ -216,6 +217,34 @@ fun SettingsScreen(
                     Notifications.setCrescendo(ctx, it)
                 },
             )
+
+            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) {
+                Text(stringResource(R.string.settings_swipe), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    stringResource(R.string.settings_swipe_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Pill(
+                        text = stringResource(R.string.swipe_snooze),
+                        selected = swipeAction == Notifications.SWIPE_SNOOZE,
+                        onClick = {
+                            swipeAction = Notifications.SWIPE_SNOOZE
+                            Notifications.setSwipeAction(ctx, Notifications.SWIPE_SNOOZE)
+                        },
+                    )
+                    Pill(
+                        text = stringResource(R.string.swipe_done),
+                        selected = swipeAction == Notifications.SWIPE_DONE,
+                        onClick = {
+                            swipeAction = Notifications.SWIPE_DONE
+                            Notifications.setSwipeAction(ctx, Notifications.SWIPE_DONE)
+                        },
+                    )
+                }
+            }
 
             SwitchRow(
                 title = stringResource(R.string.settings_respect_silent),

@@ -171,4 +171,8 @@
     <string name="others">כל השאר</string>
     <string name="pin">נעיצה למעלה</string>
     <string name="unpin">ביטול נעיצה</string>
+    <string name="settings_swipe">החלקה של התזכורת</string>
+    <string name="settings_swipe_desc">עוצרת את הצלצול, ואחר כך:</string>
+    <string name="swipe_snooze">נודניק</string>
+    <string name="swipe_done">סיימתי</string>
 </resources>

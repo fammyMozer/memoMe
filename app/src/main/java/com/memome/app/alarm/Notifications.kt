@@ -20,6 +20,10 @@ import com.memome.app.R
 object Notifications {
     const val ACTION_DONE = "com.memome.app.ACTION_DONE"
     const val ACTION_SNOOZE = "com.memome.app.ACTION_SNOOZE"
+    const val ACTION_SWIPED = "com.memome.app.ACTION_SWIPED"
+
+    const val SWIPE_SNOOZE = "snooze"
+    const val SWIPE_DONE = "done"
 
     /** Silent channel: memoMe plays the sound itself (like an alarm clock). */
     private const val CHANNEL_QUIET = "memome_alarm_quiet"
@@ -99,6 +103,13 @@ object Notifications {
 
     fun setRespectSilent(ctx: Context, on: Boolean) {
         prefs(ctx).edit().putBoolean("respect_silent", on).commit()
+    }
+
+    /** What swiping the reminder away does: snooze (default) or done. */
+    fun swipeAction(ctx: Context): String = prefs(ctx).getString("swipe_action", SWIPE_SNOOZE) ?: SWIPE_SNOOZE
+
+    fun setSwipeAction(ctx: Context, value: String) {
+        prefs(ctx).edit().putString("swipe_action", value).commit()
     }
 
     fun vibrate(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_VIBRATE, true)
@@ -197,6 +208,12 @@ object Notifications {
             .putExtra(AlarmScheduler.EXTRA_MEMO_ID, entry.memoId)
         val snoozePi = PendingIntent.getBroadcast(ctx, nid, snoozeIntent, flags)
 
+        // Swiping the notification away stops the ringing too.
+        val swipeIntent = Intent(ctx, ActionReceiver::class.java)
+            .setAction(ACTION_SWIPED)
+            .putExtra(AlarmScheduler.EXTRA_MEMO_ID, entry.memoId)
+        val swipePi = PendingIntent.getBroadcast(ctx, nid, swipeIntent, flags)
+
         val title = entry.title.ifBlank { entry.body.ifBlank { ctx.getString(R.string.app_name) } }
 
         val notification = NotificationCompat.Builder(ctx, if (loud) CHANNEL_LOUD else CHANNEL_QUIET)
@@ -211,6 +228,7 @@ object Notifications {
             .setAutoCancel(false)
             .setContentIntent(fullPi)
             .setFullScreenIntent(fullPi, true)
+            .setDeleteIntent(swipePi)
             .addAction(0, ctx.getString(R.string.action_done), donePi)
             .addAction(0, ctx.getString(R.string.action_snooze_n, entry.snoozeMinutes), snoozePi)
             .build()

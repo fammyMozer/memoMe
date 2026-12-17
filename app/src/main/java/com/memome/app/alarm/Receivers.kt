@@ -12,16 +12,25 @@ class AlarmReceiver : BroadcastReceiver() {
     }
 }
 
-/** Handles the Done and Snooze buttons on the notification. */
+/** Handles the Done and Snooze buttons on the notification, and swiping it away. */
 class ActionReceiver : BroadcastReceiver() {
+    private fun snoozeDefault(context: Context, memoId: String) {
+        val active = AlarmStore.get(context, AlarmScheduler.activeKey(memoId)) ?: return
+        val at = System.currentTimeMillis() + active.snoozeMinutes * 60_000L
+        AlarmScheduler.snooze(context, memoId, at)
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         val memoId = intent.getStringExtra(AlarmScheduler.EXTRA_MEMO_ID) ?: return
         when (intent.action) {
             Notifications.ACTION_DONE -> AlarmScheduler.done(context, memoId)
-            Notifications.ACTION_SNOOZE -> {
-                val active = AlarmStore.get(context, AlarmScheduler.activeKey(memoId)) ?: return
-                val at = System.currentTimeMillis() + active.snoozeMinutes * 60_000L
-                AlarmScheduler.snooze(context, memoId, at)
+            Notifications.ACTION_SNOOZE -> snoozeDefault(context, memoId)
+            Notifications.ACTION_SWIPED -> {
+                if (Notifications.swipeAction(context) == Notifications.SWIPE_DONE) {
+                    AlarmScheduler.done(context, memoId)
+                } else {
+                    snoozeDefault(context, memoId)
+                }
             }
         }
     }
