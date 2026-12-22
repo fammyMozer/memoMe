@@ -175,4 +175,21 @@
     <string name="settings_swipe_desc">עוצרת את הצלצול, ואחר כך:</string>
     <string name="swipe_snooze">נודניק</string>
     <string name="swipe_done">סיימתי</string>
+    <string name="not_invited_title">memoMe פתוחה למוזמנים בלבד</string>
+    <string name="not_invited_text">החשבון %1$s לא הוזמן. בקשו ממנהל במשפחה להזמין אתכם, ואז התחברו שוב.</string>
+    <string name="users_title">משתמשים מוזמנים</string>
+    <string name="users_row_desc">הזמנת משתמשים ובחירת מנהלים</string>
+    <string name="users_hint_super">את המנהלת הראשית. מנהלים יכולים להזמין ולהסיר משתמשים. רק את יכולה למנות מנהלים.</string>
+    <string name="users_hint_admin">כמנהל, אפשר להזמין ולהסיר משתמשים.</string>
+    <string name="users_invite">הזמנת משתמש</string>
+    <string name="users_remove">הסרה</string>
+    <string name="users_remove_confirm">להסיר את %1$s?</string>
+    <string name="users_remove_explain">הוא לא יוכל לפתוח את memoMe עד שיוזמן שוב.</string>
+    <string name="role_super">מנהלת ראשית</string>
+    <string name="role_admin">מנהל</string>
+    <string name="role_user">משתמש</string>
+    <string name="make_admin">הפיכה למנהל</string>
+    <string name="make_user">הפיכה למשתמש</string>
+    <string name="share_not_invited">האדם הזה עוד לא הוזמן ל-memoMe. בקשו ממנהל להזמין אותו.</string>
+    <string name="share_invites_hint">אם האדם עוד לא הוזמן, השיתוף יזמין אותו כמשתמש.</string>
 </resources>

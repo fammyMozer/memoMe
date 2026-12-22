@@ -6,6 +6,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
 import com.memome.app.alarm.AlarmScheduler
 import com.memome.app.model.Memo
@@ -32,6 +33,14 @@ data class UpdateState(
         get() = latest != null && latest > current
 }
 
+/** What this account may do in memoMe. */
+enum class Access { CHECKING, SUPER, ADMIN, USER, DENIED }
+
+/** One invited person: lowercase email and role ("admin" or "user"). */
+data class Invite(val email: String, val role: String)
+
+const val SUPER_ADMIN = "adi.ruth.moz@gmail.com"
+
 class MemoViewModel(app: Application) : AndroidViewModel(app) {
     private val auth = FirebaseAuth.getInstance()
     private val db = FirebaseFirestore.getInstance()
@@ -53,6 +62,18 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
     val names: StateFlow<Map<String, String>> = _names.asStateFlow()
     private val requestedNames = HashSet<String>()
     private var purged = false
+
+    private val _access = MutableStateFlow(Access.CHECKING)
+    val access: StateFlow<Access> = _access.asStateFlow()
+
+    /** Everyone invited, by lowercase email (super admin not included). */
+    private val _invites = MutableStateFlow<Map<String, Invite>>(emptyMap())
+    val invites: StateFlow<Map<String, Invite>> = _invites.asStateFlow()
+    private var invitesLoaded = false
+    private var allowedRegistration: ListenerRegistration? = null
+
+    private val _showUsers = MutableStateFlow(false)
+    val showUsers: StateFlow<Boolean> = _showUsers.asStateFlow()
 
     private val _showTrash = MutableStateFlow(false)
     val showTrash: StateFlow<Boolean> = _showTrash.asStateFlow()
@@ -115,6 +136,9 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
         memosRegistration = null
         settingsRegistration?.remove()
         settingsRegistration = null
+        allowedRegistration?.remove()
+        allowedRegistration = null
+        invitesLoaded = false
     }
 
     private fun listen(u: FirebaseUser?) {
@@ -125,8 +149,41 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
         if (u == null || email == null) {
             _memos.value = emptyList()
             _settings.value = UserSettings()
+            _access.value = Access.CHECKING
             return
         }
+        val lower = email.lowercase()
+        if (lower == SUPER_ADMIN) {
+            _access.value = Access.SUPER
+            startData(u, email)
+            return
+        }
+        _access.value = Access.CHECKING
+        db.collection("allowed").document(lower).get()
+            .addOnSuccessListener { doc ->
+                if (auth.currentUser?.uid != u.uid) return@addOnSuccessListener
+                if (doc.exists()) {
+                    _access.value = if (doc.getString("role") == "admin") Access.ADMIN else Access.USER
+                    startData(u, email)
+                } else {
+                    _access.value = Access.DENIED
+                }
+            }
+            .addOnFailureListener { e ->
+                if (auth.currentUser?.uid != u.uid) return@addOnFailureListener
+                val code = (e as? FirebaseFirestoreException)?.code
+                if (code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                    _access.value = Access.DENIED
+                } else {
+                    // Offline: let the app work from what is saved on the phone.
+                    _access.value = Access.USER
+                    startData(u, email)
+                }
+            }
+    }
+
+    private fun startData(u: FirebaseUser, email: String) {
+        if (memosRegistration != null) return
         memosRegistration = db.collection("memos")
             .whereArrayContains("members", email)
             .addSnapshotListener { snapshot, error ->
@@ -138,6 +195,7 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
                 AlarmScheduler.sync(context(), list, email, u.uid)
                 loadNames(list)
                 purgeOldTrash(list, u.uid)
+                inviteMissing(list)
             }
         SyncWorker.schedule(context())
         saveMyProfile(u)
@@ -146,6 +204,58 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
                 if (error != null) return@addSnapshotListener
                 _settings.value = UserSettings.fromSnapshot(snapshot)
             }
+        allowedRegistration = db.collection("allowed")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) return@addSnapshotListener
+                _invites.value = snapshot.documents.associate { d ->
+                    d.id.lowercase() to Invite(d.id.lowercase(), d.getString("role") ?: "user")
+                }
+                invitesLoaded = true
+                inviteMissing(_memos.value)
+            }
+    }
+
+    fun canInvite(): Boolean = _access.value == Access.SUPER || _access.value == Access.ADMIN
+
+    /** Whether this email may already use memoMe. */
+    fun isInvited(email: String): Boolean {
+        val lower = email.lowercase()
+        return lower == SUPER_ADMIN || _invites.value.containsKey(lower)
+    }
+
+    /** Invites a person as a user (admins), or with any role (super admin). */
+    fun invite(email: String, role: String = "user") {
+        val lower = email.trim().lowercase()
+        if (lower.isBlank() || lower == SUPER_ADMIN || !canInvite()) return
+        val finalRole = if (_access.value == Access.SUPER) role else "user"
+        db.collection("allowed").document(lower).set(
+            mapOf(
+                "role" to finalRole,
+                "invitedBy" to myEmail().lowercase(),
+                "at" to System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    fun removeInvite(email: String) {
+        db.collection("allowed").document(email.lowercase()).delete()
+    }
+
+    /** Admins: people already sharing memos with us become invited users automatically. */
+    private fun inviteMissing(list: List<Memo>) {
+        if (!invitesLoaded || !canInvite()) return
+        val known = _invites.value.keys
+        val missing = list.flatMap { it.members }.map { it.lowercase() }.toSet()
+            .filter { it != SUPER_ADMIN && it !in known }
+        for (email in missing) invite(email)
+    }
+
+    fun openUsers() {
+        _showUsers.value = true
+    }
+
+    fun closeUsers() {
+        _showUsers.value = false
     }
 
     private fun saveMyProfile(u: FirebaseUser) {
@@ -275,6 +385,9 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
             updatedAt = now,
         )
         ref.set(toSave.toMap())
+        if (canInvite()) {
+            for (m in toSave.members) if (!isInvited(m)) invite(m)
+        }
         rememberContacts(toSave.members)
         return ref.id
     }
@@ -314,6 +427,9 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
         _editing.value = null
         _showSettings.value = false
         _showTrash.value = false
+        _showUsers.value = false
+        _invites.value = emptyMap()
+        _access.value = Access.CHECKING
         purged = false
         AlarmScheduler.cancelAll(context())
     }

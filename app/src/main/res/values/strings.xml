@@ -176,4 +176,21 @@
     <string name="settings_swipe_desc">Stops the ringing. Then:</string>
     <string name="swipe_snooze">Snooze</string>
     <string name="swipe_done">Done</string>
+    <string name="not_invited_title">memoMe is by invitation only</string>
+    <string name="not_invited_text">The account %1$s was not invited. Ask a family admin to invite you, then sign in again.</string>
+    <string name="users_title">Invited people</string>
+    <string name="users_row_desc">Invite people and choose who are admins</string>
+    <string name="users_hint_super">You are the main admin. Admins can invite and remove users. Only you can make someone an admin.</string>
+    <string name="users_hint_admin">As an admin you can invite and remove users.</string>
+    <string name="users_invite">Invite someone</string>
+    <string name="users_remove">Remove</string>
+    <string name="users_remove_confirm">Remove %1$s?</string>
+    <string name="users_remove_explain">They will not be able to open memoMe until they are invited again.</string>
+    <string name="role_super">Main admin</string>
+    <string name="role_admin">Admin</string>
+    <string name="role_user">User</string>
+    <string name="make_admin">Make admin</string>
+    <string name="make_user">Make user</string>
+    <string name="share_not_invited">This person was not invited to memoMe yet. Ask an admin to invite them.</string>
+    <string name="share_invites_hint">If this person was not invited yet, sharing invites them as a user.</string>
 </resources>

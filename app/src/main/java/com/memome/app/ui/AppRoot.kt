@@ -52,6 +52,9 @@ fun AppRoot(vm: MemoViewModel) {
     val update by vm.update.collectAsState()
     val names by vm.names.collectAsState()
     val showTrash by vm.showTrash.collectAsState()
+    val access by vm.access.collectAsState()
+    val invites by vm.invites.collectAsState()
+    val showUsers by vm.showUsers.collectAsState()
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -61,10 +64,36 @@ fun AppRoot(vm: MemoViewModel) {
         return
     }
 
+    when (access) {
+        Access.CHECKING -> {
+            CheckingScreen()
+            return
+        }
+        Access.DENIED -> {
+            NotInvitedScreen(email = currentUser.email ?: "") {
+                vm.onSigningOut()
+                scope.launch { AuthHelper.signOut(ctx) }
+            }
+            return
+        }
+        else -> {}
+    }
+    val canInvite = access == Access.SUPER || access == Access.ADMIN
+
     val memo = editing
     val active = memos.filter { !it.isDeleted }
     val trash = memos.filter { it.isDeleted && it.isOwner(currentUser.uid) }
-    if (showTrash) {
+    if (showUsers && canInvite) {
+        UsersScreen(
+            access = access,
+            myEmail = currentUser.email ?: "",
+            invites = invites,
+            names = names,
+            onInvite = { email, role -> vm.invite(email, role) },
+            onRemove = { vm.removeInvite(it) },
+            onBack = { vm.closeUsers() },
+        )
+    } else if (showTrash) {
         TrashScreen(
             memos = trash,
             onRestore = { vm.restore(it) },
@@ -80,6 +109,8 @@ fun AppRoot(vm: MemoViewModel) {
             onUpdate = { vm.startUpdate(ctx) },
             trashCount = trash.size,
             onOpenTrash = { vm.openTrash() },
+            canManageUsers = canInvite,
+            onOpenUsers = { vm.openUsers() },
             onCheckUpdate = { onResult -> vm.checkForUpdate(onResult) },
             onSave = { vm.saveSettings(it) },
             onBack = { vm.closeSettings() },
@@ -92,6 +123,8 @@ fun AppRoot(vm: MemoViewModel) {
             myUid = currentUser.uid,
             names = names,
             contacts = vm.contacts(memos, settings),
+            canInvite = canInvite,
+            isInvited = { vm.isInvited(it) },
             onClose = { result, sound ->
                 val id = if (result != null) vm.save(result) else memo.id
                 if (sound != null && !id.isNullOrBlank()) {

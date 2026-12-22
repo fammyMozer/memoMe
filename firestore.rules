@@ -2,28 +2,85 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // ---------- Who may use memoMe ----------
+    // The super admin is fixed here. Admins and users are listed in "allowed".
+
     function signedIn() {
-      return request.auth != null && request.auth.token.email != null;
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email_verified == true;
+    }
+
+    function myEmail() {
+      return request.auth.token.email;
+    }
+
+    function isSuper() {
+      return signedIn() && myEmail() == 'adi.ruth.moz@gmail.com';
+    }
+
+    function invite() {
+      return get(/databases/$(database)/documents/allowed/$(myEmail()));
+    }
+
+    function isAllowed() {
+      return isSuper()
+        || (signedIn() && exists(/databases/$(database)/documents/allowed/$(myEmail())));
+    }
+
+    function isAdmin() {
+      return isSuper() || (isAllowed() && invite().data.role == 'admin');
+    }
+
+    // Invitations. Admins may invite and remove users; only the super admin manages admins.
+    match /allowed/{email} {
+      allow read: if isAllowed();
+      allow create: if isSuper()
+        || (isAdmin() && request.resource.data.role == 'user');
+      allow update: if isSuper()
+        || (isAdmin() && resource.data.role == 'user' && request.resource.data.role == 'user');
+      allow delete: if isSuper()
+        || (isAdmin() && resource.data.role == 'user');
+    }
+
+    // ---------- Memos ----------
+
+    function sane(data) {
+      return data.title is string && data.title.size() <= 500
+        && data.text is string && data.text.size() <= 20000
+        && data.items is list && data.items.size() <= 500
+        && data.members is list && data.members.size() <= 50;
     }
 
     match /memos/{memoId} {
-      allow read: if signedIn()
-        && request.auth.token.email in resource.data.members;
+      allow read: if isAllowed()
+        && myEmail() in resource.data.members;
 
-      allow create: if signedIn()
+      allow create: if isAllowed()
         && request.resource.data.ownerUid == request.auth.uid
-        && request.auth.token.email in request.resource.data.members;
+        && myEmail() in request.resource.data.members
+        && sane(request.resource.data);
 
-      allow update: if signedIn()
-        && request.auth.token.email in resource.data.members
-        && request.resource.data.ownerUid == resource.data.ownerUid;
+      allow update: if isAllowed()
+        && myEmail() in resource.data.members
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && sane(request.resource.data);
 
-      allow delete: if signedIn()
+      allow delete: if isAllowed()
         && resource.data.ownerUid == request.auth.uid;
     }
 
+    // ---------- Personal settings ----------
+
     match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, write: if isAllowed() && request.auth.uid == uid;
+    }
+
+    // ---------- Names (so family sees real names) ----------
+
+    match /profiles/{email} {
+      allow read: if isAllowed();
+      allow write: if isAllowed() && myEmail() == email;
     }
   }
 }

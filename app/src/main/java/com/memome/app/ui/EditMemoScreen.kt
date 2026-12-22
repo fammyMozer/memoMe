@@ -149,6 +149,8 @@ fun EditMemoScreen(
     myUid: String,
     names: Map<String, String>,
     contacts: List<String>,
+    canInvite: Boolean,
+    isInvited: (String) -> Boolean,
     onClose: (Memo?, SoundChoice?) -> Unit,
     onDelete: (Memo) -> Unit,
     onLeave: (Memo) -> Unit,
@@ -641,6 +643,7 @@ fun EditMemoScreen(
     if (shareDialog) {
         var email by remember { mutableStateOf("") }
         var error by remember { mutableStateOf(false) }
+        var notInvitedError by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { shareDialog = false },
             icon = { Icon(Icons.Filled.Person, contentDescription = null) },
@@ -684,6 +687,7 @@ fun EditMemoScreen(
                         onValueChange = {
                             email = it.trim()
                             error = false
+                            notInvitedError = false
                         },
                         singleLine = true,
                         placeholder = { Text("name@gmail.com") },
@@ -693,6 +697,12 @@ fun EditMemoScreen(
                     )
                     if (error) {
                         Text(stringResource(R.string.share_invalid), color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                    }
+                    if (notInvitedError) {
+                        Text(stringResource(R.string.share_not_invited), color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                    }
+                    if (canInvite) {
+                        Text(stringResource(R.string.share_invites_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                     }
 
                     Spacer(Modifier.height(16.dp))
@@ -724,6 +734,8 @@ fun EditMemoScreen(
                         val valid = clean.contains("@") && clean.substringAfter("@").contains(".")
                         if (!valid) {
                             error = true
+                        } else if (!canInvite && !isInvited(clean)) {
+                            notInvitedError = true
                         } else {
                             if (members.none { it.equals(clean, ignoreCase = true) }) members.add(clean)
                             shareDialog = false

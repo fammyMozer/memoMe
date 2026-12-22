@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>memoMe</title>
+<meta name="theme-color" content="#4A0F17">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='26' fill='%23E2475B'/%3E%3Cpath fill='%23fff' d='M36,30h28l10,10v36a4,4 0 0 1-4 4h-34a4,4 0 0 1-4-4v-42a4,4 0 0 1 4-4z'/%3E%3Cpath fill='%23B8243A' d='M40,48h26v4h-26zM40,57h26v4h-26zM40,66h18v4h-18z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #FFF7F6; --ink: #4A0F17; --ink-soft: #8A3340; --rose: #FBD3D8; --red: #E2475B;
+    --blush: #FDE8EA; --line: #F2CDD1; --text: #1A1A1A;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: "Rubik", system-ui, "Segoe UI", Arial, sans-serif; background: var(--paper); color: var(--ink); }
+  button { font-family: inherit; cursor: pointer; }
+  input, textarea, select { font-family: inherit; font-size: 16px; }
+  .hidden { display: none !important; }
+
+  /* Layout */
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 20px; }
+  header.top { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  header.top .brand { flex: 1; }
+  .brand h1 { margin: 0; font-size: 34px; font-weight: 900; }
+  .brand .sub { font-size: 14px; color: var(--ink-soft); }
+  .round { width: 42px; height: 42px; border-radius: 50%; border: none; background: transparent; color: var(--ink-soft);
+           display: grid; place-items: center; font-size: 18px; }
+  .round:hover { background: var(--blush); }
+  .round.active { background: var(--ink); color: var(--paper); }
+  .avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--rose); color: var(--ink); font-weight: 700;
+            display: grid; place-items: center; border: none; font-size: 15px; }
+  .menu { position: absolute; background: #fff; border-radius: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.15); padding: 6px; z-index: 30; min-width: 200px; }
+  .menu button, .menu div { display: block; width: 100%; text-align: start; background: none; border: none; padding: 10px 12px; border-radius: 10px; font-size: 15px; color: var(--ink); }
+  .menu button:hover { background: var(--blush); }
+  .menu .muted { color: var(--ink-soft); font-size: 13px; }
+
+  .search { display: flex; align-items: center; gap: 8px; background: var(--blush); border-radius: 16px; padding: 4px 12px; margin-bottom: 14px; }
+  .search input { flex: 1; border: none; background: transparent; padding: 10px 4px; outline: none; color: var(--text); }
+
+  .actions { display: flex; gap: 10px; margin-bottom: 18px; }
+  .btn { border: none; border-radius: 16px; padding: 12px 20px; font-weight: 700; font-size: 15px; }
+  .btn.dark { background: var(--ink); color: var(--paper); }
+  .btn.light { background: var(--rose); color: var(--ink); }
+  .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .btn.danger { background: transparent; color: #B3261E; }
+
+  .label { font-size: 13px; color: var(--ink-soft); margin: 10px 4px 6px; font-weight: 500; }
+  .grid { columns: 260px; column-gap: 12px; }
+  .grid.compact { columns: 1; }
+  .card { break-inside: avoid; margin-bottom: 12px; border-radius: 20px; overflow: hidden; cursor: pointer; border: 1px solid rgba(0,0,0,.06); }
+  .card .band { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 14px; color: #fff; font-weight: 700; min-height: 40px; }
+  [dir=rtl] .card .band { padding: 6px 14px 6px 6px; }
+  .card .band .t { flex: 1; padding: 4px 0; }
+  .card .body { padding: 12px 14px; color: var(--text); font-size: 14px; line-height: 1.45; white-space: pre-wrap; }
+  .card .item { display: flex; gap: 8px; align-items: center; padding: 2px 0; }
+  .card .item.done span { text-decoration: line-through; opacity: .55; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 99px; margin-top: 8px; }
+  .pin { width: 34px; height: 34px; border: none; background: transparent; border-radius: 50%; display: grid; place-items: center; }
+  .pin svg { width: 19px; height: 19px; }
+  .pin.off svg { transform: rotate(30deg); }
+  .avs { display: flex; margin-top: 8px; }
+  .av { width: 26px; height: 26px; border-radius: 50%; font-size: 10px; font-weight: 700; display: grid; place-items: center; color: #fff; border: 2px solid #fff; margin-inline-start: -6px; }
+  .av:first-child { margin-inline-start: 0; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; cursor: pointer; margin-bottom: 8px; border: 1px solid rgba(0,0,0,.06); color: var(--text); }
+  .row .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  .row .t { flex: 1; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .empty { text-align: center; color: var(--ink-soft); padding: 60px 20px; }
+
+  /* Screens */
+  .center { min-height: 100vh; display: grid; place-items: center; text-align: center; padding: 24px; }
+  .logo { width: 110px; height: 110px; border-radius: 30px; background: var(--red); display: grid; place-items: center; margin: 0 auto 18px; }
+
+  /* Editor */
+  .overlay { position: fixed; inset: 0; background: rgba(30,10,12,.45); display: grid; place-items: center; z-index: 20; padding: 16px; }
+  .editor { width: min(720px, 100%); max-height: 92vh; overflow: auto; border-radius: 24px; }
+  .editor .head { display: flex; gap: 8px; align-items: center; padding: 12px; position: sticky; top: 0; z-index: 2; }
+  .editor .titlebox { margin: 0 12px; border-radius: 18px; padding: 4px 12px; }
+  .editor .titlebox input { width: 100%; background: transparent; border: none; color: #fff; font-size: 24px; font-weight: 700; padding: 10px 0; outline: none; }
+  .editor .titlebox input::placeholder { color: rgba(255,255,255,.6); }
+  .editor .content { padding: 12px 16px; color: var(--text); }
+  .editor textarea { width: 100%; min-height: 160px; border: none; background: transparent; resize: vertical; font-size: 17px; line-height: 1.55; outline: none; color: var(--text); }
+  .editor .li { display: flex; align-items: center; gap: 8px; }
+  .editor .li input[type=text] { flex: 1; border: none; background: transparent; font-size: 16px; padding: 8px 0; outline: none; color: var(--text); }
+  .editor .li.done input[type=text] { text-decoration: line-through; opacity: .55; }
+  .x { border: none; background: transparent; font-size: 18px; color: rgba(0,0,0,.45); width: 32px; height: 32px; border-radius: 50%; }
+  .x:hover { background: rgba(0,0,0,.06); }
+  .box { background: rgba(0,0,0,.05); border-radius: 18px; padding: 12px 14px; margin: 10px 0; }
+  .box h3 { margin: 0 0 8px; font-size: 15px; }
+  .colors { display: flex; gap: 8px; flex-wrap: wrap; }
+  .colors button { width: 34px; height: 34px; border-radius: 50%; border: 3px solid transparent; }
+  .colors button.sel { border-color: var(--text); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 6px 12px; border-radius: 99px; font-size: 14px; }
+  .chip.sel { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .field { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+  .field input, .field select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--text); }
+  .err { color: #B3261E; font-size: 13px; }
+  .note { color: var(--ink-soft); font-size: 13px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 12px 18px; border-radius: 14px; z-index: 50; }
+</style>
+</head>
+<body>
+
+<div id="screen-loading" class="center"><div><div class="logo"><img src="icon.svg" width="110" height="110" alt=""></div></div></div>
+
+<div id="screen-signin" class="center hidden">
+  <div>
+    <div class="logo"><svg width="100" height="100" viewBox="0 0 108 108"><path fill="#fff" d="M36,30h28l10,10v36a4,4 0 0 1-4 4h-34a4,4 0 0 1-4-4v-42a4,4 0 0 1 4-4z"/><path fill="#F8C9CF" d="M64,30v10h10z"/><path fill="#B8243A" d="M40,48h26v4h-26zM40,57h26v4h-26zM40,66h18v4h-18z"/></svg></div>
+    <h1 style="margin:0 0 6px;font-size:40px;font-weight:900">memoMe</h1>
+    <p style="color:var(--ink-soft);margin:0 0 26px">פתקים ורשימות שמנדנדים עד שעושים אותם</p>
+    <button class="btn dark" id="btn-signin">התחברות עם גוגל</button>
+    <p class="err" id="signin-err"></p>
+  </div>
+</div>
+
+<div id="screen-denied" class="center hidden">
+  <div>
+    <h2>memoMe פתוחה למוזמנים בלבד</h2>
+    <p style="color:var(--ink-soft)">החשבון <b id="denied-email"></b> לא הוזמן. בקשו ממנהל במשפחה להזמין אתכם, ואז התחברו שוב.</p>
+    <button class="btn dark" id="btn-denied-out">התנתקות</button>
+  </div>
+</div>
+
+<div id="screen-main" class="wrap hidden">
+  <header class="top">
+    <div class="brand">
+      <h1>memoMe</h1>
+      <div class="sub" id="today"></div>
+    </div>
+    <button class="round" id="btn-search" title="חיפוש">🔍</button>
+    <button class="round" id="btn-compact" title="כותרות בלבד">☰</button>
+    <button class="round" id="btn-bell" title="התראות במחשב">🔔</button>
+    <div style="position:relative">
+      <button class="avatar" id="btn-me"></button>
+      <div class="menu hidden" id="me-menu" style="inset-inline-end:0;top:50px">
+        <div class="muted" id="me-name"></div>
+        <button id="btn-view-trash">סל מחזור</button>
+        <button id="btn-signout">התנתקות</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="search hidden" id="searchbar">
+    <span>🔍</span>
+    <input id="q" placeholder="חיפוש בפתקים">
+    <button class="x" id="q-close">✕</button>
+  </div>
+
+  <div class="actions">
+    <button class="btn dark" id="btn-new-note">＋ פתק</button>
+    <button class="btn light" id="btn-new-list">✓ רשימה</button>
+  </div>
+
+  <div id="list"></div>
+</div>
+
+<div id="screen-trash" class="wrap hidden">
+  <header class="top">
+    <div class="brand"><h1 style="font-size:26px">סל מחזור</h1><div class="sub">פתקים שנמחקו נשארים כאן 30 יום, ואחר כך נמחקים לצמיתות.</div></div>
+    <button class="btn ghost" id="btn-trash-back">חזרה</button>
+  </header>
+  <div id="trash-list"></div>
+</div>
+
+<div id="overlay" class="overlay hidden"></div>
+<div id="toast" class="toast hidden"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, query, where, onSnapshot, doc, getDoc, setDoc, updateDoc, deleteDoc, deleteField }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyCYvBu9CpHhWNs5bS0pwFnTLt-sigjr7G8",
+  authDomain: "memome-6a336.firebaseapp.com",
+  projectId: "memome-6a336",
+  storageBucket: "memome-6a336.firebasestorage.app",
+  messagingSenderId: "287036779528",
+  appId: "1:287036779528:web:ead6b3d04e008f00d1b5bd",
+});
+const auth = getAuth(app);
+const db = getFirestore(app);
+const SUPER = "adi.ruth.moz@gmail.com";
+
+// ---------- Small helpers ----------
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const uid4 = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
+function show(id) {
+  for (const s of ["screen-loading", "screen-signin", "screen-denied", "screen-main", "screen-trash"]) $(s).classList.toggle("hidden", s !== id);
+}
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.remove("hidden");
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add("hidden"), 3000);
+}
+const COLORS = {
+  default: { deep: "#4A0F17", tint: "#FFF7F6" }, yellow: { deep: "#8A6100", tint: "#FFF8E1" },
+  peach: { deep: "#A8441F", tint: "#FFF0EA" }, pink: { deep: "#9C2E5A", tint: "#FFEEF4" },
+  mint: { deep: "#1E6B52", tint: "#EAF8F2" }, sky: { deep: "#1F5A99", tint: "#EBF3FD" },
+  lavender: { deep: "#4B3F99", tint: "#F1F0FD" },
+};
+const col = (k) => COLORS[k] || COLORS.default;
+const PIN_SVG = '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M16,9V4l1,0c0.55,0 1,-0.45 1,-1v0c0,-0.55 -0.45,-1 -1,-1H7C6.45,2 6,2.45 6,3v0c0,0.55 0.45,1 1,1l1,0v5c0,1.66 -1.34,3 -3,3h0v2h5.97v7l1,1l1,-1v-7H19v-2h0C17.34,12 16,10.66 16,9z"/></svg>';
+function initials(name, email) {
+  const src = (name && name.trim()) || String(email || "").split("@")[0];
+  const parts = src.split(/[ ._\-]+/).filter(p => p && /\p{L}/u.test(p[0]));
+  const r = parts.length >= 2 ? parts[0][0] + parts[1][0] : (parts[0] || src).slice(0, 2);
+  return (r || "?").toUpperCase();
+}
+const pad = (n) => String(n).padStart(2, "0");
+const DAY_NAMES = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"]; // Sunday first
+function friendly(ms) {
+  const d = new Date(ms), now = new Date();
+  const day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const dd = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const diff = Math.round((dd - day0) / 86400000);
+  const time = pad(d.getHours()) + ":" + pad(d.getMinutes());
+  let day;
+  if (diff === 0) day = "היום"; else if (diff === 1) day = "מחר"; else if (diff === -1) day = "אתמול";
+  else if (diff >= 2 && diff <= 6) day = d.toLocaleDateString("he-IL", { weekday: "long" });
+  else day = d.getDate() + "." + (d.getMonth() + 1) + (d.getFullYear() !== now.getFullYear() ? "." + String(d.getFullYear()).slice(2) : "");
+  return day + " " + time;
+}
+
+// ---------- Repeat rules (same as the phone app) ----------
+// days use Monday=1 ... Sunday=7 (like Java DayOfWeek)
+const jsToIso = (jsDay) => (jsDay === 0 ? 7 : jsDay);
+function nextAfter(rule, after) {
+  const a = new Date(rule.anchor);
+  const h = a.getHours(), m = a.getMinutes();
+  const n = Math.max(1, rule.interval || 1);
+  const at = (y, mo, d) => new Date(y, mo, d, h, m, 0, 0).getTime();
+  const start = new Date(a.getFullYear(), a.getMonth(), a.getDate());
+  const afterDay = new Date(new Date(after).getFullYear(), new Date(after).getMonth(), new Date(after).getDate());
+  const daysBetween = (x, y) => Math.round((y - x) / 86400000);
+  if (rule.freq === "daily") {
+    let k = afterDay > start ? Math.floor(daysBetween(start, afterDay) / n) : 0;
+    for (let i = 0; i < 4; i++, k++) { const t = at(start.getFullYear(), start.getMonth(), start.getDate() + k * n); if (t > after) return t; }
+  } else if (rule.freq === "weekly") {
+    const wanted = (rule.days && rule.days.length) ? rule.days : [jsToIso(start.getDay())];
+    const startWeek = new Date(start); startWeek.setDate(start.getDate() - start.getDay());
+    let d = new Date(afterDay > start ? afterDay : start);
+    for (let i = 0; i < 7 * n + 8; i++) {
+      const weekIndex = Math.floor(daysBetween(startWeek, d) / 7);
+      if (weekIndex % n === 0 && wanted.includes(jsToIso(d.getDay()))) {
+        const t = at(d.getFullYear(), d.getMonth(), d.getDate()); if (t > after && t >= rule.anchor) return t;
+      }
+      d.setDate(d.getDate() + 1);
+    }
+  } else if (rule.freq === "monthly") {
+    const af = new Date(after);
+    const months = (af.getFullYear() - start.getFullYear()) * 12 + (af.getMonth() - start.getMonth());
+    let k = months > 0 ? Math.floor(months / n) : 0;
+    for (let i = 0; i < 4; i++, k++) {
+      const y = start.getFullYear(), mo = start.getMonth() + k * n;
+      const last = new Date(y, mo + 1, 0).getDate();
+      const t = at(y, mo, Math.min(start.getDate(), last)); if (t > after) return t;
+    }
+  } else if (rule.freq === "yearly") {
+    const years = new Date(after).getFullYear() - start.getFullYear();
+    let k = years > 0 ? Math.floor(years / n) : 0;
+    for (let i = 0; i < 4; i++, k++) {
+      const y = start.getFullYear() + k * n, mo = start.getMonth();
+      const last = new Date(y, mo + 1, 0).getDate();
+      const t = at(y, mo, Math.min(start.getDate(), last)); if (t > after) return t;
+    }
+  }
+  return null;
+}
+function repeatText(rule) {
+  const n = rule.interval || 1;
+  const base = {
+    daily: n === 1 ? "כל יום" : `כל ${n} ימים`, weekly: n === 1 ? "כל שבוע" : `כל ${n} שבועות`,
+    monthly: n === 1 ? "כל חודש" : `כל ${n} חודשים`, yearly: n === 1 ? "כל שנה" : `כל ${n} שנים`,
+  }[rule.freq] || "";
+  if (rule.freq === "weekly") {
+    const days = (rule.days && rule.days.length) ? rule.days : [jsToIso(new Date(rule.anchor).getDay())];
+    const order = [7, 1, 2, 3, 4, 5, 6];
+    return base + " · " + order.filter(d => days.includes(d)).map(d => DAY_NAMES[d % 7]).join(", ");
+  }
+  return base;
+}
+
+// ---------- State ----------
+let me = null, access = "checking", memos = [], settings = {}, invites = {}, names = {};
+let unsub = [], searchOn = false, editing = null;
+
+$("today").textContent = new Date().toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "long" });
+
+$("btn-signin").onclick = async () => {
+  $("signin-err").textContent = "";
+  try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+  catch (e) { if (e.code !== "auth/popup-closed-by-user") $("signin-err").textContent = "ההתחברות נכשלה: " + (e.code || e.message); }
+};
+async function doSignOut() { unsub.forEach(u => u()); unsub = []; await signOut(auth); }
+$("btn-signout").onclick = doSignOut;
+$("btn-denied-out").onclick = doSignOut;
+
+onAuthStateChanged(auth, async (user) => {
+  unsub.forEach(u => u()); unsub = [];
+  me = user;
+  if (!user) { show("screen-signin"); return; }
+  show("screen-loading");
+  const email = user.email.toLowerCase();
+  if (email === SUPER) access = "super";
+  else {
+    try {
+      const d = await getDoc(doc(db, "allowed", email));
+      access = d.exists() ? (d.data().role === "admin" ? "admin" : "user") : "denied";
+    } catch (e) {
+      // Older rules don't know the invitations list: if we can still read our own settings, we're in.
+      try { await getDoc(doc(db, "users", user.uid)); access = "user"; }
+      catch (e2) { access = "denied"; }
+    }
+  }
+  if (access === "denied") { $("denied-email").textContent = user.email; show("screen-denied"); return; }
+  startData();
+  show("screen-main");
+});
+
+function startData() {
+  const email = me.email;
+  if (me.displayName) setDoc(doc(db, "profiles", email.toLowerCase()), { name: me.displayName, email: email.toLowerCase() }).catch(() => {});
+  $("btn-me").textContent = initials(me.displayName, email);
+  $("me-name").textContent = (me.displayName ? me.displayName + " · " : "") + email;
+  unsub.push(onSnapshot(query(collection(db, "memos"), where("members", "array-contains", email)), (snap) => {
+    memos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    loadNames(); render(); renderTrash(); scheduleWebReminders();
+  }));
+  unsub.push(onSnapshot(doc(db, "users", me.uid), (d) => { settings = d.exists() ? d.data() : {}; render(); }));
+  unsub.push(onSnapshot(collection(db, "allowed"), (snap) => {
+    invites = {}; snap.docs.forEach(d => invites[d.id.toLowerCase()] = d.data().role || "user");
+  }, () => {}));
+}
+async function loadNames() {
+  const emails = new Set(memos.flatMap(m => m.members || []).map(e => e.toLowerCase()));
+  for (const e of emails) {
+    if (e in names) continue;
+    names[e] = null;
+    getDoc(doc(db, "profiles", e)).then(d => { if (d.exists() && d.data().name) { names[e] = d.data().name; render(); } }).catch(() => {});
+  }
+}
+const isOwner = (m) => !m.ownerUid || m.ownerUid === me.uid;
+const ringsForMe = (m) => m.ringFor ? m.ringFor.some(e => e.toLowerCase() === me.email.toLowerCase()) : m.ownerUid === me.uid;
+const canInvite = () => access === "super" || access === "admin";
+const isInvited = (e) => e === SUPER || e in invites;
+
+// ---------- Main list ----------
+$("btn-search").onclick = () => { searchOn = !searchOn; $("searchbar").classList.toggle("hidden", !searchOn); $("btn-search").classList.toggle("active", searchOn); if (searchOn) $("q").focus(); else { $("q").value = ""; render(); } };
+$("q").oninput = render;
+$("q-close").onclick = () => { searchOn = true; $("btn-search").onclick(); };
+$("btn-compact").onclick = () => saveSettings({ compact: !settings.compact });
+$("btn-me").onclick = (e) => { e.stopPropagation(); $("me-menu").classList.toggle("hidden"); };
+document.addEventListener("click", () => $("me-menu").classList.add("hidden"));
+$("btn-new-note").onclick = () => openEditor({ type: "note" });
+$("btn-new-list").onclick = () => openEditor({ type: "list", items: [{ id: uid4(), text: "", done: false }] });
+$("btn-view-trash").onclick = () => { renderTrash(); show("screen-trash"); };
+$("btn-trash-back").onclick = () => show("screen-main");
+$("btn-bell").onclick = async () => {
+  if (!("Notification" in window)) return toast("הדפדפן לא תומך בהתראות");
+  const p = await Notification.requestPermission();
+  toast(p === "granted" ? "התראות במחשב מופעלות כשהדף פתוח" : "ההתראות לא אושרו");
+  updateBell(); scheduleWebReminders();
+};
+function updateBell() { $("btn-bell").classList.toggle("active", "Notification" in window && Notification.permission === "granted"); }
+updateBell();
+
+function saveSettings(patch) {
+  settings = { ...settings, ...patch };
+  setDoc(doc(db, "users", me.uid), patch, { merge: true });
+  render();
+}
+function togglePin(m) {
+  const pinned = settings.pinned || [];
+  saveSettings({ pinned: pinned.includes(m.id) ? pinned.filter(x => x !== m.id) : [...pinned, m.id] });
+}
+
+function render() {
+  if (!me) return;
+  const q = $("q").value.trim().toLowerCase();
+  const active = memos.filter(m => !m.deletedAt);
+  const shown = !q ? active : active.filter(m =>
+    (m.title || "").toLowerCase().includes(q) || (m.text || "").toLowerCase().includes(q) ||
+    (m.items || []).some(i => (i.text || "").toLowerCase().includes(q)));
+  shown.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  const pinned = settings.pinned || [];
+  const top = shown.filter(m => pinned.includes(m.id)), rest = shown.filter(m => !pinned.includes(m.id));
+  const compact = !!settings.compact;
+  $("btn-compact").classList.toggle("active", compact);
+  const list = $("list");
+  if (!active.length) { list.innerHTML = '<div class="empty"><h3>עדיין אין מה לזכור</h3>לחצו על פתק או רשימה כדי ליצור את הפתק הראשון.</div>'; return; }
+  if (!shown.length) { list.innerHTML = '<div class="empty">לא נמצאו פתקים מתאימים</div>'; return; }
+  let html = "";
+  const section = (arr) => `<div class="grid ${compact ? "compact" : ""}">` + arr.map(m => compact ? rowHtml(m, pinned.includes(m.id)) : cardHtml(m, pinned.includes(m.id))).join("") + "</div>";
+  if (top.length) { html += '<div class="label">נעוצים</div>' + section(top); if (rest.length) html += '<div class="label">כל השאר</div>'; }
+  html += section(rest);
+  list.innerHTML = html;
+  list.querySelectorAll("[data-open]").forEach(el => el.onclick = () => openEditor(memos.find(m => m.id === el.dataset.open)));
+  list.querySelectorAll("[data-pin]").forEach(el => el.onclick = (e) => { e.stopPropagation(); togglePin(memos.find(m => m.id === el.dataset.pin)); });
+  list.querySelectorAll("[data-check]").forEach(el => el.onclick = (e) => {
+    e.stopPropagation();
+    const [mid, iid] = el.dataset.check.split("|");
+    const m = memos.find(x => x.id === mid);
+    const items = (m.items || []).map(i => i.id === iid ? { ...i, done: !i.done } : i);
+    saveMemo({ ...m, items });
+  });
+}
+function reminderPill(m, deep) {
+  if (!m.reminderAt) return "";
+  const mine = ringsForMe(m);
+  const style = mine ? `background:${deep};color:#fff` : "background:rgba(0,0,0,.08);color:#1A1A1A";
+  return `<span class="pill" style="${style}">🔔 ${friendly(m.reminderAt)}${m.repeat ? " ↻" : ""}</span>`;
+}
+function cardHtml(m, isPinned) {
+  const c = col(m.color);
+  let body = "";
+  if (m.type === "list") {
+    const items = (m.items || []).slice(0, 6).map(i =>
+      `<div class="item ${i.done ? "done" : ""}"><input type="checkbox" ${i.done ? "checked" : ""} data-check="${m.id}|${esc(i.id)}"><span>${esc(i.text)}</span></div>`).join("");
+    body = items + ((m.items || []).length > 6 ? `<div class="note">ועוד ${(m.items.length - 6)}</div>` : "");
+  } else body = esc((m.text || "").slice(0, 600));
+  const others = (m.members || []).filter(e => e.toLowerCase() !== me.email.toLowerCase());
+  const avs = others.length ? `<div class="avs">${others.slice(0, 4).map(e => `<span class="av" style="background:${c.deep}">${esc(initials(names[e.toLowerCase()], e))}</span>`).join("")}</div>` : "";
+  return `<div class="card" style="background:${c.tint}" data-open="${m.id}">
+    <div class="band" style="background:${c.deep}"><span class="t">${esc(m.title || "")}</span>
+      <button class="pin ${isPinned ? "" : "off"}" data-pin="${m.id}" title="${isPinned ? "ביטול נעיצה" : "נעיצה למעלה"}" style="color:${isPinned ? "#FFD54F" : "rgba(255,255,255,.35)"}">${PIN_SVG}</button></div>
+    <div class="body">${body}${reminderPill(m, c.deep)}${avs}</div></div>`;
+}
+function rowHtml(m, isPinned) {
+  const c = col(m.color);
+  const label = m.title || (m.type === "list" ? ((m.items || []).find(i => i.text) || {}).text : (m.text || "").split("\n")[0]) || "…";
+  return `<div class="row" style="background:${c.tint}" data-open="${m.id}"><span class="dot" style="background:${c.deep}"></span>
+    <span class="t">${esc(label)}</span>${m.reminderAt ? reminderPill(m, c.deep).replace('margin-top:8px', '') : ""}
+    <button class="pin ${isPinned ? "" : "off"}" data-pin="${m.id}" style="color:${isPinned ? c.deep : "rgba(0,0,0,.22)"}">${PIN_SVG}</button></div>`;
+}
+
+// ---------- Trash ----------
+function renderTrash() {
+  const t = memos.filter(m => m.deletedAt && isOwner(m));
+  $("trash-list").innerHTML = !t.length ? '<div class="empty">סל המחזור ריק</div>' : t.map(m => {
+    const c = col(m.color);
+    const title = m.title || (m.type === "list" ? (m.items || []).map(i => i.text).join(", ") : m.text) || "…";
+    return `<div class="row" style="background:${c.tint};cursor:default"><span class="dot" style="background:${c.deep}"></span>
+      <span class="t">${esc(title)}</span><span class="note">נמחק ${friendly(m.deletedAt)}</span>
+      <button class="btn ghost" data-restore="${m.id}">שחזור</button><button class="btn danger" data-kill="${m.id}">מחיקה לצמיתות</button></div>`;
+  }).join("");
+  $("trash-list").querySelectorAll("[data-restore]").forEach(b => b.onclick = () => updateDoc(doc(db, "memos", b.dataset.restore), { deletedAt: deleteField(), updatedAt: Date.now() }));
+  $("trash-list").querySelectorAll("[data-kill]").forEach(b => b.onclick = () => { if (b.dataset.sure) deleteDoc(doc(db, "memos", b.dataset.kill)); else { b.dataset.sure = "1"; b.textContent = "בטוח? לחצו שוב"; } });
+}
+
+// ---------- Saving ----------
+function saveMemo(m) {
+  const now = Date.now();
+  const email = me.email;
+  const id = m.id || doc(collection(db, "memos")).id;
+  const members = (m.members && m.members.length) ? m.members : [email];
+  const ownerEmail = m.ownerEmail || (!m.ownerUid || m.ownerUid === me.uid ? email : "");
+  let ringFor = m.ringFor || [ownerEmail || email];
+  ringFor = ringFor.filter(r => members.some(x => x.toLowerCase() === r.toLowerCase()));
+  const data = {
+    ownerUid: m.ownerUid || me.uid, ownerEmail, members, type: m.type || "note",
+    title: m.title || "", text: m.text || "",
+    items: (m.items || []).filter(i => (i.text || "").trim()).map(i => ({ id: i.id, text: i.text, done: !!i.done })),
+    color: m.color || "default", reminderAt: m.reminderAt ?? null,
+    repeat: m.reminderAt ? (m.repeat || null) : null, ringFor,
+    snoozeMinutes: m.snoozeMinutes || settings.defaultSnooze || 10,
+    createdAt: m.createdAt || now, updatedAt: now, deletedAt: m.deletedAt ?? null,
+  };
+  if (canInvite()) for (const e of members) { const l = e.toLowerCase(); if (!isInvited(l)) setDoc(doc(db, "allowed", l), { role: "user", invitedBy: email.toLowerCase(), at: now }).catch(() => {}); }
+  const known = new Set((settings.contacts || []).map(x => x.toLowerCase()));
+  const added = members.map(x => x.toLowerCase()).filter(x => x !== email.toLowerCase() && !known.has(x));
+  if (added.length) saveSettings({ contacts: [...(settings.contacts || []), ...added] });
+  return setDoc(doc(db, "memos", id), data).catch(e => toast("השמירה נכשלה: " + (e.code || e.message)));
+}
+
+// ---------- Editor ----------
+function openEditor(m) {
+  if (!m) return;
+  editing = JSON.parse(JSON.stringify({
+    members: [me.email], color: "default", items: [], title: "", text: "", ...m,
+  }));
+  const isNew = !m.id;
+  editing._ringMe = isNew ? true : ringsForMe(m);
+  drawEditor();
+}
+function contacts() {
+  const all = [...(settings.contacts || []), ...memos.flatMap(x => x.members || [])].map(x => x.toLowerCase());
+  return [...new Set(all)].filter(x => x !== me.email.toLowerCase());
+}
+function drawEditor() {
+  const m = editing, c = col(m.color), ov = $("overlay");
+  const owner = isOwner(m);
+  const others = (m.members || []).filter(e => e.toLowerCase() !== me.email.toLowerCase());
+  const r = m.repeat;
+  const dt = m.reminderAt ? new Date(r ? r.anchor : m.reminderAt) : null;
+  const dtVal = dt ? `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}` : "";
+  const freq = r ? r.freq : "none";
+  const days = r && r.days && r.days.length ? r.days : (dt ? [jsToIso(dt.getDay())] : []);
+  ov.innerHTML = `<div class="editor" style="background:${c.tint}">
+    <div class="head" style="background:${c.tint}">
+      <button class="btn dark" id="e-save" style="background:${c.deep}">✓ שמירה</button>
+      <button class="btn ghost" id="e-cancel">סגירה בלי לשמור</button>
+      <span style="flex:1"></span>
+      ${m.id ? (owner ? '<button class="btn danger" id="e-del">מחיקה</button>' : '<button class="btn danger" id="e-leave">עזיבה</button>') : ""}
+    </div>
+    <div class="titlebox" style="background:${c.deep}"><input id="e-title" placeholder="כותרת" value="${esc(m.title)}"></div>
+    <div class="content">
+      ${m.type === "list"
+        ? `<div id="e-items">${(m.items || []).map((i, k) => `<div class="li ${i.done ? "done" : ""}"><input type="checkbox" data-k="${k}" ${i.done ? "checked" : ""}><input type="text" data-k="${k}" value="${esc(i.text)}" placeholder="פריט ברשימה"><button class="x" data-rm="${k}">✕</button></div>`).join("")}</div>
+           <button class="btn ghost" id="e-add" style="margin-top:6px">＋ הוספת פריט</button>`
+        : `<textarea id="e-text" placeholder="כתבו משהו…">${esc(m.text)}</textarea>`}
+
+      <div class="box"><h3>צבע</h3><div class="colors">${Object.entries(COLORS).map(([k, v]) => `<button data-color="${k}" class="${k === m.color ? "sel" : ""}" style="background:${v.deep}" title="${k}"></button>`).join("")}</div></div>
+
+      <div class="box"><h3>🔔 תזכורת</h3>
+        <div class="field"><input type="datetime-local" id="e-when" value="${dtVal}">${m.reminderAt ? '<button class="btn ghost" id="e-clear">הסרת התזכורת</button>' : ""}</div>
+        <div class="field"><span>חזרה:</span>${[["none", "פעם אחת"], ["daily", "יומי"], ["weekly", "שבועי"], ["monthly", "חודשי"], ["yearly", "שנתי"]].map(([v, l]) => `<button class="chip ${freq === v ? "sel" : ""}" data-freq="${v}">${l}</button>`).join("")}</div>
+        <div class="field ${freq === "none" ? "hidden" : ""}" id="e-int-row">כל <input type="number" id="e-int" min="1" max="99" value="${r ? r.interval || 1 : 1}" style="width:70px"></div>
+        <div class="field ${freq === "weekly" ? "" : "hidden"}" id="e-days">${[7, 1, 2, 3, 4, 5, 6].map(d => `<button class="chip ${days.includes(d) ? "sel" : ""}" data-day="${d}">${DAY_NAMES[d % 7]}</button>`).join("")}</div>
+        ${m.reminderAt ? `<div class="note">הצלצול הבא: ${friendly(m.reminderAt)}${r ? " · " + repeatText(r) : ""}</div>` : ""}
+        <div class="field"><label><input type="checkbox" id="e-ringme" ${m._ringMe ? "checked" : ""}> תזכיר גם לי (בטלפון)</label>
+          <span>נודניק:</span><select id="e-snooze">${[5, 10, 15, 30, 60].map(v => `<option value="${v}" ${(m.snoozeMinutes || settings.defaultSnooze || 10) === v ? "selected" : ""}>${v < 60 ? v + " דק׳" : "שעה"}</option>`).join("")}</select></div>
+      </div>
+
+      <div class="box"><h3>שיתוף</h3>
+        ${others.map(e => `<div class="field"><span class="av" style="background:${c.deep};margin:0">${esc(initials(names[e.toLowerCase()], e))}</span><span style="flex:1">${esc(names[e.toLowerCase()] || "")} ${esc(e)}</span>${owner ? `<button class="x" data-unshare="${esc(e)}">✕</button>` : ""}</div>`).join("") || '<div class="note">הפתק לא משותף</div>'}
+        <div class="chips" style="margin:8px 0">${contacts().filter(x => !(m.members || []).some(y => y.toLowerCase() === x)).map(x => `<button class="chip" data-share="${esc(x)}">＋ ${esc(names[x] || x)}</button>`).join("")}</div>
+        <div class="field"><input id="e-email" placeholder="name@gmail.com" style="flex:1"><button class="btn ghost" id="e-share">הוספה</button></div>
+        <div class="err" id="e-share-err"></div>
+      </div>
+
+      <div class="box"><h3>שליחה או שמירה של עותק</h3>
+        <button class="btn ghost" id="e-mail">✉ שליחה במייל</button>
+        <button class="btn ghost" id="e-file">⬇ שמירה כקובץ</button>
+      </div>
+    </div></div>`;
+  ov.classList.remove("hidden");
+
+  const grab = () => {
+    m.title = $("e-title").value;
+    if (m.type === "list") ov.querySelectorAll('#e-items input[type=text]').forEach(el => m.items[+el.dataset.k].text = el.value);
+    else m.text = $("e-text").value;
+    m._ringMe = $("e-ringme").checked;
+    m.snoozeMinutes = +$("e-snooze").value;
+    readReminder();
+  };
+  const readReminder = () => {
+    const v = $("e-when").value;
+    if (!v) { m.reminderAt = null; m.repeat = null; return; }
+    const anchor = new Date(v).getTime();
+    const f = ov.querySelector("[data-freq].sel").dataset.freq;
+    if (f === "none") { m.reminderAt = anchor; m.repeat = null; return; }
+    const d = [...ov.querySelectorAll("[data-day].sel")].map(x => +x.dataset.day);
+    const rule = { freq: f, interval: Math.max(1, +$("e-int").value || 1), days: f === "weekly" ? d.sort() : [], anchor };
+    m.repeat = rule;
+    m.reminderAt = nextAfter(rule, Math.max(Date.now(), anchor - 1)) || anchor;
+  };
+  const close = () => { ov.classList.add("hidden"); ov.innerHTML = ""; editing = null; };
+  const redraw = () => { grab(); drawEditor(); };
+
+  $("e-cancel").onclick = close;
+  ov.onclick = (e) => { if (e.target === ov) close(); };
+  $("e-save").onclick = () => {
+    grab();
+    const blank = !m.title.trim() && !(m.text || "").trim() && !(m.items || []).some(i => i.text.trim());
+    if (!m.id && blank) return close();
+    const base = (m.ringFor || (isOwner(m) ? [me.email] : [])).filter(x => x.toLowerCase() !== me.email.toLowerCase());
+    m.ringFor = m._ringMe ? [...base, me.email] : base;
+    const toSave = { ...m }; delete toSave._ringMe;
+    saveMemo(toSave); close();
+  };
+  if ($("e-del")) $("e-del").onclick = () => { updateDoc(doc(db, "memos", m.id), { deletedAt: Date.now(), updatedAt: Date.now() }); toast("הפתק הועבר לסל המחזור"); close(); };
+  if ($("e-leave")) $("e-leave").onclick = () => {
+    const mine = me.email.toLowerCase();
+    updateDoc(doc(db, "memos", m.id), {
+      members: (m.members || []).filter(x => x.toLowerCase() !== mine),
+      ringFor: (m.ringFor || []).filter(x => x.toLowerCase() !== mine), updatedAt: Date.now(),
+    }); close();
+  };
+  ov.querySelectorAll("[data-color]").forEach(b => b.onclick = () => { m.color = b.dataset.color; redraw(); });
+  ov.querySelectorAll("[data-freq]").forEach(b => b.onclick = () => {
+    ov.querySelectorAll("[data-freq]").forEach(x => x.classList.toggle("sel", x === b));
+    $("e-int-row").classList.toggle("hidden", b.dataset.freq === "none");
+    $("e-days").classList.toggle("hidden", b.dataset.freq !== "weekly");
+    if (b.dataset.freq === "weekly" && !ov.querySelector("[data-day].sel") && $("e-when").value) {
+      const d = jsToIso(new Date($("e-when").value).getDay()); ov.querySelector(`[data-day="${d}"]`).classList.add("sel");
+    }
+  });
+  ov.querySelectorAll("[data-day]").forEach(b => b.onclick = () => {
+    b.classList.toggle("sel"); if (!ov.querySelector("[data-day].sel")) b.classList.add("sel");
+  });
+  if ($("e-clear")) $("e-clear").onclick = () => { $("e-when").value = ""; redraw(); };
+  if (m.type === "list") {
+    ov.querySelectorAll('#e-items input[type=checkbox]').forEach(el => el.onchange = () => { grab(); m.items[+el.dataset.k].done = el.checked; drawEditor(); });
+    ov.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { grab(); m.items.splice(+b.dataset.rm, 1); drawEditor(); });
+    ov.querySelectorAll('#e-items input[type=text]').forEach(el => el.onkeydown = (e) => {
+      if (e.key === "Enter") { e.preventDefault(); grab(); m.items.splice(+el.dataset.k + 1, 0, { id: uid4(), text: "", done: false }); drawEditor();
+        const next = ov.querySelector(`#e-items input[type=text][data-k="${+el.dataset.k + 1}"]`); if (next) next.focus(); }
+    });
+    $("e-add").onclick = () => { grab(); m.items.push({ id: uid4(), text: "", done: false }); drawEditor();
+      const all = ov.querySelectorAll('#e-items input[type=text]'); all[all.length - 1].focus(); };
+  }
+  const addMember = (email) => {
+    const e = email.trim().toLowerCase();
+    $("e-share-err").textContent = "";
+    if (!e.includes("@") || !e.split("@")[1].includes(".")) return $("e-share-err").textContent = "יש להזין כתובת מייל תקינה";
+    if (!canInvite() && !isInvited(e)) return $("e-share-err").textContent = "האדם הזה עוד לא הוזמן ל-memoMe. בקשו ממנהל להזמין אותו.";
+    grab();
+    if (!m.members.some(x => x.toLowerCase() === e)) m.members.push(e);
+    drawEditor();
+  };
+  $("e-share").onclick = () => addMember($("e-email").value);
+  ov.querySelectorAll("[data-share]").forEach(b => b.onclick = () => addMember(b.dataset.share));
+  ov.querySelectorAll("[data-unshare]").forEach(b => b.onclick = () => { grab(); m.members = m.members.filter(x => x !== b.dataset.unshare); drawEditor(); });
+
+  const exportText = () => {
+    grab();
+    let s = m.title.trim() ? m.title.trim() + "\n\n" : "";
+    if (m.type === "list") s += (m.items || []).filter(i => i.text.trim()).map(i => (i.done ? "☑ " : "☐ ") + i.text).join("\n");
+    else s += (m.text || "").trim();
+    if (m.reminderAt) s += "\n\nתזכורת: " + friendly(m.reminderAt);
+    return s.trim();
+  };
+  $("e-mail").onclick = () => { location.href = "mailto:?subject=" + encodeURIComponent(m.title || "memoMe") + "&body=" + encodeURIComponent(exportText()); };
+  $("e-file").onclick = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([exportText()], { type: "text/plain;charset=utf-8" }));
+    a.download = (m.title || "memoMe").replace(/[\\/:*?"<>|]/g, " ").slice(0, 60) + ".txt";
+    a.click();
+  };
+}
+
+// ---------- Reminders on the computer (while this page is open) ----------
+let timers = [];
+function scheduleWebReminders() {
+  timers.forEach(clearTimeout); timers = [];
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  const now = Date.now();
+  for (const m of memos) {
+    if (m.deletedAt || !m.reminderAt || !ringsForMe(m)) continue;
+    const wait = m.reminderAt - now;
+    if (wait <= 0 || wait > 24 * 3600 * 1000) continue;
+    timers.push(setTimeout(() => {
+      const n = new Notification(m.title || "memoMe", {
+        body: m.type === "list" ? (m.items || []).filter(i => !i.done).map(i => i.text).join(", ") : (m.text || ""),
+        tag: m.id, requireInteraction: true,
+      });
+      n.onclick = () => { window.focus(); openEditor(m); n.close(); };
+      beep();
+    }, wait));
+  }
+}
+function beep() {
+  try {
+    const ctx = new AudioContext();
+    [0, 0.35, 0.7].forEach(t => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(0.0001, ctx.currentTime + t);
+      g.gain.exponentialRampToValueAtTime(0.3, ctx.currentTime + t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.3);
+      o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.32);
+    });
+  } catch (e) {}
+}
+setInterval(scheduleWebReminders, 30 * 60 * 1000);
+</script>
+</body>
+</html>

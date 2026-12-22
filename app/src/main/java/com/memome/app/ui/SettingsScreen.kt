@@ -68,6 +68,8 @@ fun SettingsScreen(
     onUpdate: () -> Unit,
     trashCount: Int,
     onOpenTrash: () -> Unit,
+    canManageUsers: Boolean,
+    onOpenUsers: () -> Unit,
     onCheckUpdate: (((Boolean?) -> Unit)) -> Unit,
     onSave: (UserSettings) -> Unit,
     onBack: () -> Unit,
@@ -307,6 +309,13 @@ fun SettingsScreen(
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             SectionTitle(stringResource(R.string.settings_account))
+            if (canManageUsers) {
+                SettingRow(
+                    title = stringResource(R.string.users_title),
+                    value = stringResource(R.string.users_row_desc),
+                    onClick = onOpenUsers,
+                )
+            }
             SettingRow(title = email, value = null, onClick = null)
         }
     }
