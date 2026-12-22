@@ -39,7 +39,7 @@ enum class Access { CHECKING, SUPER, ADMIN, USER, DENIED }
 /** One invited person: lowercase email and role ("admin" or "user"). */
 data class Invite(val email: String, val role: String)
 
-const val SUPER_ADMIN = "adi.ruth.moz@gmail.com"
+const val SUPER_ADMIN = "mozesruth@gmail.com"
 
 class MemoViewModel(app: Application) : AndroidViewModel(app) {
     private val auth = FirebaseAuth.getInstance()

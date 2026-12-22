@@ -16,7 +16,7 @@ service cloud.firestore {
     }
 
     function isSuper() {
-      return signedIn() && myEmail() == 'adi.ruth.moz@gmail.com';
+      return signedIn() && myEmail() == 'mozesruth@gmail.com';
     }
 
     function invite() {
