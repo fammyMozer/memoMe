@@ -111,6 +111,8 @@ fun MemoListScreen(
     myUid: String,
     names: Map<String, String>,
     onOpenTrash: () -> Unit,
+    onOpenArchive: () -> Unit,
+    onComplete: (Memo) -> Unit,
     pinned: Set<String>,
     compact: Boolean,
     onTogglePin: (Memo) -> Unit,
@@ -150,6 +152,7 @@ fun MemoListScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 NewButton(
                     label = stringResource(R.string.new_list),
+                    width = 112.dp,
                     icon = { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(20.dp)) },
                     container = MaterialTheme.colorScheme.primaryContainer,
                     content = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -157,10 +160,19 @@ fun MemoListScreen(
                 )
                 NewButton(
                     label = stringResource(R.string.new_note),
+                    width = 112.dp,
                     icon = { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(20.dp)) },
                     container = MaterialTheme.colorScheme.primary,
                     content = MaterialTheme.colorScheme.onPrimary,
                     onClick = { onNew(Memo.TYPE_NOTE) },
+                )
+                NewButton(
+                    label = stringResource(R.string.new_task),
+                    width = 112.dp,
+                    icon = { TaskCircle(done = false, color = Color.White, size = 18) },
+                    container = Color(0xFFE2475B),
+                    content = Color.White,
+                    onClick = { onNew(Memo.TYPE_TASK) },
                 )
             }
         },
@@ -233,6 +245,13 @@ fun MemoListScreen(
                                 text = { Text(if (name.isNullOrBlank()) email else name + "\n" + email) },
                                 onClick = {},
                                 enabled = false,
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.archive)) },
+                                onClick = {
+                                    menuOpen = false
+                                    onOpenArchive()
+                                },
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.trash)) },
@@ -366,6 +385,7 @@ fun MemoListScreen(
                             onClick = { onOpen(memo) },
                             onTogglePin = { onTogglePin(memo) },
                             onRemove = { toRemove = memo },
+                            onComplete = { onComplete(memo) },
                         )
                     } else {
                         MemoCard(
@@ -378,6 +398,7 @@ fun MemoListScreen(
                             onToggleItem = { itemId -> onToggleItem(memo, itemId) },
                             onTogglePin = { onTogglePin(memo) },
                             onRemove = { toRemove = memo },
+                            onComplete = { onComplete(memo) },
                         )
                     }
                 }
@@ -431,6 +452,7 @@ fun MemoListScreen(
 @Composable
 private fun NewButton(
     label: String,
+    width: androidx.compose.ui.unit.Dp = 150.dp,
     icon: @Composable () -> Unit,
     container: Color,
     content: Color,
@@ -440,7 +462,7 @@ private fun NewButton(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
         modifier = Modifier
-            .width(150.dp)
+            .width(width)
             .clip(RoundedCornerShape(20.dp))
             .background(container)
             .clickable { onClick() }
@@ -450,8 +472,8 @@ private fun NewButton(
             androidx.compose.material3.LocalContentColor provides content,
         ) {
             icon()
-            Spacer(Modifier.width(8.dp))
-            Text(label, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = content)
+            Spacer(Modifier.width(6.dp))
+            Text(label, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = content, maxLines = 1)
         }
     }
 }
@@ -467,6 +489,7 @@ private fun MemoCard(
     onToggleItem: (String) -> Unit,
     onTogglePin: () -> Unit,
     onRemove: () -> Unit,
+    onComplete: () -> Unit,
 ) {
     var cardMenu by remember { mutableStateOf(false) }
     val color = memoColor(memo.color)
@@ -495,6 +518,10 @@ private fun MemoCard(
                 .background(color.header())
                 .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         ) {
+            if (memo.isTask) {
+                TaskCheck(color = Color.White, onClick = onComplete)
+                Spacer(Modifier.width(8.dp))
+            }
             Text(
                 memo.title,
                 color = Color.White,
@@ -683,6 +710,7 @@ private fun CompactRow(
     onClick: () -> Unit,
     onTogglePin: () -> Unit,
     onRemove: () -> Unit,
+    onComplete: () -> Unit,
 ) {
     var rowMenu by remember { mutableStateOf(false) }
     val color = memoColor(memo.color)
@@ -709,13 +737,18 @@ private fun CompactRow(
             onTogglePin = onTogglePin,
             onRemove = onRemove,
         )
-        Box(
-            Modifier
-                .size(12.dp)
-                .clip(CircleShape)
-                .background(color.deep),
-        )
-        Spacer(Modifier.width(10.dp))
+        if (memo.isTask) {
+            TaskCheck(color = color.deep, onClick = onComplete)
+            Spacer(Modifier.width(6.dp))
+        } else {
+            Box(
+                Modifier
+                    .size(12.dp)
+                    .clip(CircleShape)
+                    .background(color.deep),
+            )
+            Spacer(Modifier.width(10.dp))
+        }
         Text(
             label.ifBlank { "…" },
             color = ink,
@@ -881,5 +914,37 @@ private fun Banner(text: String, onFix: () -> Unit) {
             )
             TextButton(onClick = onFix) { Text(stringResource(R.string.perm_fix)) }
         }
+    }
+}
+
+/** Empty circle of a one-time task; tapping it marks the task done. */
+@Composable
+private fun TaskCheck(color: Color, onClick: () -> Unit) {
+    var done by remember { mutableStateOf(false) }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .clickable(enabled = !done) {
+                done = true
+                onClick()
+            },
+    ) {
+        TaskCircle(done = done, color = color, size = 22)
+    }
+}
+
+@Composable
+private fun TaskCircle(done: Boolean, color: Color, size: Int) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(size.dp)
+            .clip(CircleShape)
+            .background(if (done) color else Color.Transparent)
+            .border(2.dp, color, CircleShape),
+    ) {
+        if (done) Icon(Icons.Filled.Check, contentDescription = null, tint = Color.Black.copy(alpha = 0.6f), modifier = Modifier.size((size - 6).dp))
     }
 }

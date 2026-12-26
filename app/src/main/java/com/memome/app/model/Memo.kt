@@ -28,7 +28,16 @@ data class Memo(
     val updatedAt: Long = 0L,
     /** When the memo was moved to the trash, or null if it is not deleted. */
     val deletedAt: Long? = null,
+    /** When a one-time task was marked done and moved to the archive, or null. */
+    val archivedAt: Long? = null,
 ) {
+    val isArchived: Boolean
+        get() = archivedAt != null
+
+    /** A one-time task: marking it done moves it to the archive. */
+    val isTask: Boolean
+        get() = type == TYPE_TASK
+
     val isDeleted: Boolean
         get() = deletedAt != null
 
@@ -75,12 +84,14 @@ data class Memo(
         map["createdAt"] = createdAt
         map["updatedAt"] = updatedAt
         map["deletedAt"] = deletedAt
+        map["archivedAt"] = archivedAt
         return map
     }
 
     companion object {
         const val TYPE_NOTE = "note"
         const val TYPE_LIST = "list"
+        const val TYPE_TASK = "task"
         const val DEFAULT_SNOOZE = 10
 
         fun fromSnapshot(doc: DocumentSnapshot): Memo {
@@ -116,6 +127,7 @@ data class Memo(
                 createdAt = doc.getLong("createdAt") ?: 0L,
                 updatedAt = doc.getLong("updatedAt") ?: 0L,
                 deletedAt = doc.getLong("deletedAt"),
+                archivedAt = doc.getLong("archivedAt"),
             )
         }
     }

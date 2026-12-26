@@ -192,4 +192,11 @@
     <string name="make_user">הפיכה למשתמש</string>
     <string name="share_not_invited">האדם הזה עוד לא הוזמן ל-memoMe. בקשו ממנהל להזמין אותו.</string>
     <string name="share_invites_hint">אם האדם עוד לא הוזמן, השיתוף יזמין אותו כמשתמש.</string>
+    <string name="new_task">חד\"פ</string>
+    <string name="mark_done">בוצע</string>
+    <string name="archive">ארכיון</string>
+    <string name="archive_hint">משימות חד פעמיות שבוצעו. לחיצה על \"לא בוצע\" מחזירה משימה לרשימה.</string>
+    <string name="archive_empty">עדיין אין משימות שבוצעו</string>
+    <string name="done_on">בוצע %1$s</string>
+    <string name="not_done">לא בוצע</string>
 </resources>

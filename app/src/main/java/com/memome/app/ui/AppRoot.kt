@@ -52,6 +52,7 @@ fun AppRoot(vm: MemoViewModel) {
     val update by vm.update.collectAsState()
     val names by vm.names.collectAsState()
     val showTrash by vm.showTrash.collectAsState()
+    val showArchive by vm.showArchive.collectAsState()
     val access by vm.access.collectAsState()
     val invites by vm.invites.collectAsState()
     val showUsers by vm.showUsers.collectAsState()
@@ -81,7 +82,8 @@ fun AppRoot(vm: MemoViewModel) {
     val canInvite = access == Access.SUPER || access == Access.ADMIN
 
     val memo = editing
-    val active = memos.filter { !it.isDeleted }
+    val active = memos.filter { !it.isDeleted && !it.isArchived }
+    val archive = memos.filter { it.isArchived && !it.isDeleted }.sortedByDescending { it.archivedAt }
     val trash = memos.filter { it.isDeleted && it.isOwner(currentUser.uid) }
     if (showUsers && canInvite) {
         UsersScreen(
@@ -99,6 +101,14 @@ fun AppRoot(vm: MemoViewModel) {
             onRestore = { vm.restore(it) },
             onDeleteForever = { vm.deleteForever(it) },
             onBack = { vm.closeTrash() },
+        )
+    } else if (showArchive) {
+        TrashScreen(
+            memos = archive,
+            onRestore = { vm.unarchive(it) },
+            onDeleteForever = { if (it.isOwner(currentUser.uid)) vm.delete(it) else vm.leave(it) },
+            onBack = { vm.closeArchive() },
+            archive = true,
         )
     } else if (showSettings) {
         SettingsScreen(
@@ -136,6 +146,10 @@ fun AppRoot(vm: MemoViewModel) {
                 vm.delete(toDelete)
                 vm.closeEditor()
             },
+            onComplete = { done ->
+                vm.complete(done)
+                vm.closeEditor()
+            },
             onLeave = { toLeave ->
                 vm.leave(toLeave)
                 vm.closeEditor()
@@ -154,6 +168,8 @@ fun AppRoot(vm: MemoViewModel) {
             myUid = currentUser.uid,
             names = names,
             onOpenTrash = { vm.openTrash() },
+            onOpenArchive = { vm.openArchive() },
+            onComplete = { vm.complete(it) },
             pinned = settings.pinned.toSet(),
             compact = settings.compact,
             onTogglePin = { vm.togglePin(it) },

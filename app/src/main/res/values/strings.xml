@@ -193,4 +193,11 @@
     <string name="make_user">Make user</string>
     <string name="share_not_invited">This person was not invited to memoMe yet. Ask an admin to invite them.</string>
     <string name="share_invites_hint">If this person was not invited yet, sharing invites them as a user.</string>
+    <string name="new_task">One-off</string>
+    <string name="mark_done">Done</string>
+    <string name="archive">Archive</string>
+    <string name="archive_hint">Finished one-off tasks. Tap "Not done" to bring one back.</string>
+    <string name="archive_empty">No finished tasks yet</string>
+    <string name="done_on">Done %1$s</string>
+    <string name="not_done">Not done</string>
 </resources>

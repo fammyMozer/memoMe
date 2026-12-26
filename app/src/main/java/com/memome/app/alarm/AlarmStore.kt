@@ -20,6 +20,8 @@ data class AlarmEntry(
     val body: String,
     val snoozeMinutes: Int,
     val repeat: RepeatRule? = null,
+    /** A one-time task: "Done" moves it to the archive. */
+    val task: Boolean = false,
 ) {
     fun toJson(): String {
         val o = JSONObject()
@@ -32,6 +34,7 @@ data class AlarmEntry(
         o.put("snooze", snoozeMinutes)
         val r = repeat
         if (r != null) o.put("repeat", r.toJson())
+        o.put("task", task)
         return o.toString()
     }
 
@@ -50,6 +53,7 @@ data class AlarmEntry(
                     body = o.optString("body", ""),
                     snoozeMinutes = o.optInt("snooze", 10),
                     repeat = RepeatRule.fromJson(o.optJSONObject("repeat")),
+                    task = o.optBoolean("task", false),
                 )
             } catch (e: Exception) {
                 null

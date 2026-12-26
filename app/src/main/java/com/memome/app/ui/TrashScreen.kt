@@ -46,13 +46,17 @@ import com.memome.app.ui.theme.background
 import com.memome.app.ui.theme.memoColor
 import com.memome.app.ui.theme.text
 
-/** Deleted memos, kept for 30 days. They can be restored or deleted for good. */
+/**
+ * Deleted memos, kept for 30 days. They can be restored or deleted for good.
+ * With [archive], the same screen shows finished one-time tasks: they can be brought back or moved to the trash.
+ */
 @Composable
 fun TrashScreen(
     memos: List<Memo>,
     onRestore: (Memo) -> Unit,
     onDeleteForever: (Memo) -> Unit,
     onBack: () -> Unit,
+    archive: Boolean = false,
 ) {
     var confirm by remember { mutableStateOf<Memo?>(null) }
     BackHandler { onBack() }
@@ -60,7 +64,7 @@ fun TrashScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.trash)) },
+                title = { Text(stringResource(if (archive) R.string.archive else R.string.trash)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
@@ -78,7 +82,7 @@ fun TrashScreen(
         ) {
             item {
                 Text(
-                    stringResource(R.string.trash_hint),
+                    stringResource(if (archive) R.string.archive_hint else R.string.trash_hint),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 14.sp,
                 )
@@ -86,7 +90,7 @@ fun TrashScreen(
             if (memos.isEmpty()) {
                 item {
                     Text(
-                        stringResource(R.string.trash_empty),
+                        stringResource(if (archive) R.string.archive_empty else R.string.trash_empty),
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
@@ -115,21 +119,28 @@ fun TrashScreen(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    val at = memo.deletedAt
+                    val at = if (archive) memo.archivedAt else memo.deletedAt
                     if (at != null) {
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            stringResource(R.string.deleted_on, friendlyTime(at)),
+                            stringResource(if (archive) R.string.done_on else R.string.deleted_on, friendlyTime(at)),
                             color = ink.copy(alpha = 0.7f),
                             fontSize = 13.sp,
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { onRestore(memo) }) {
-                            Text(stringResource(R.string.restore), color = ink, fontWeight = FontWeight.Bold)
+                            Text(
+                                stringResource(if (archive) R.string.not_done else R.string.restore),
+                                color = ink,
+                                fontWeight = FontWeight.Bold,
+                            )
                         }
-                        TextButton(onClick = { confirm = memo }) {
-                            Text(stringResource(R.string.delete_forever), color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = { if (archive) onDeleteForever(memo) else confirm = memo }) {
+                            Text(
+                                stringResource(if (archive) R.string.delete else R.string.delete_forever),
+                                color = MaterialTheme.colorScheme.error,
+                            )
                         }
                     }
                 }

@@ -78,6 +78,9 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
     private val _showTrash = MutableStateFlow(false)
     val showTrash: StateFlow<Boolean> = _showTrash.asStateFlow()
 
+    private val _showArchive = MutableStateFlow(false)
+    val showArchive: StateFlow<Boolean> = _showArchive.asStateFlow()
+
     private val _editing = MutableStateFlow<Memo?>(null)
     val editing: StateFlow<Memo?> = _editing.asStateFlow()
 
@@ -307,6 +310,31 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
         _showTrash.value = false
     }
 
+    fun openArchive() {
+        _showArchive.value = true
+    }
+
+    fun closeArchive() {
+        _showArchive.value = false
+    }
+
+    /** Marks a one-time task as done: it moves to the archive and its reminder stops. */
+    fun complete(memo: Memo) {
+        if (memo.id.isBlank()) {
+            save(memo.copy(archivedAt = System.currentTimeMillis(), reminderAt = null, repeat = null))
+            return
+        }
+        AlarmScheduler.cancel(context(), memo.id)
+        if (memo.id in _settings.value.pinned) togglePin(memo)
+        save(memo.copy(archivedAt = System.currentTimeMillis(), reminderAt = null, repeat = null))
+    }
+
+    /** Brings a task back from the archive. */
+    fun unarchive(memo: Memo) {
+        db.collection("memos").document(memo.id)
+            .update("archivedAt", FieldValue.delete(), "updatedAt", System.currentTimeMillis())
+    }
+
     /** Moves a memo back from the trash. */
     fun restore(memo: Memo) {
         db.collection("memos").document(memo.id)
@@ -427,6 +455,7 @@ class MemoViewModel(app: Application) : AndroidViewModel(app) {
         _editing.value = null
         _showSettings.value = false
         _showTrash.value = false
+        _showArchive.value = false
         _showUsers.value = false
         _invites.value = emptyMap()
         _access.value = Access.CHECKING

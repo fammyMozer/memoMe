@@ -95,7 +95,17 @@ object AlarmScheduler {
     fun done(ctx: Context, memoId: String) {
         val active = AlarmStore.get(ctx, activeKey(memoId))
         cancelSlot(ctx, activeKey(memoId))
-        if (active != null && active.repeat == null && memoId != TEST_ID) {
+        if (active != null && active.task && memoId != TEST_ID) {
+            // A one-time task is finished: it goes to the archive.
+            cancelSlot(ctx, memoId)
+            try {
+                val now = System.currentTimeMillis()
+                FirebaseFirestore.getInstance().collection("memos").document(memoId)
+                    .update("reminderAt", FieldValue.delete(), "archivedAt", now, "updatedAt", now)
+            } catch (e: Exception) {
+                // Not signed in or offline.
+            }
+        } else if (active != null && active.repeat == null && memoId != TEST_ID) {
             cancelSlot(ctx, memoId)
             try {
                 FirebaseFirestore.getInstance().collection("memos").document(memoId)
@@ -124,7 +134,7 @@ object AlarmScheduler {
         val now = System.currentTimeMillis()
 
         // Repeating reminders whose time passed (phone was off, etc.) move on to the next time.
-        val current = memos.filter { !it.isDeleted }.map { memo ->
+        val current = memos.filter { !it.isDeleted && !it.isArchived }.map { memo ->
             val at = memo.reminderAt
             val rule = memo.repeat
             if (at != null && rule != null && at <= now) {
@@ -159,6 +169,7 @@ object AlarmScheduler {
                     body = body,
                     snoozeMinutes = memo.snoozeMinutes,
                     repeat = rule,
+                    task = memo.isTask,
                 )
                 if (updated != scheduled) AlarmStore.put(ctx, updated)
                 if (updated.time > now) setAlarm(ctx, updated)
@@ -176,6 +187,7 @@ object AlarmScheduler {
                             body = body,
                             snoozeMinutes = memo.snoozeMinutes,
                             repeat = rule,
+                            task = memo.isTask,
                         ),
                     )
                 }

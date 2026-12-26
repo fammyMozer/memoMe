@@ -46,6 +46,9 @@
   .btn { border: none; border-radius: 16px; padding: 12px 20px; font-weight: 700; font-size: 15px; }
   .btn.dark { background: var(--ink); color: var(--paper); }
   .btn.light { background: var(--rose); color: var(--ink); }
+  .btn.red { background: var(--red); color: #fff; }
+  .tick { width: 26px; height: 26px; border-radius: 50%; border: 2px solid currentColor; background: transparent; flex: none; padding: 0; color: inherit; }
+  .tick:hover { background: rgba(255,255,255,.25); }
   .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
   .btn.danger { background: transparent; color: #B3261E; }
 
@@ -139,6 +142,7 @@
       <button class="avatar" id="btn-me"></button>
       <div class="menu hidden" id="me-menu" style="inset-inline-end:0;top:50px">
         <div class="muted" id="me-name"></div>
+        <button id="btn-view-archive">ארכיון</button>
         <button id="btn-view-trash">סל מחזור</button>
         <button id="btn-signout">התנתקות</button>
       </div>
@@ -154,9 +158,18 @@
   <div class="actions">
     <button class="btn dark" id="btn-new-note">＋ פתק</button>
     <button class="btn light" id="btn-new-list">✓ רשימה</button>
+    <button class="btn red" id="btn-new-task">◯ חד"פ</button>
   </div>
 
   <div id="list"></div>
+</div>
+
+<div id="screen-archive" class="wrap hidden">
+  <header class="top">
+    <div class="brand"><h1 style="font-size:26px">ארכיון</h1><div class="sub">משימות חד פעמיות שבוצעו. לחיצה על "לא בוצע" מחזירה משימה לרשימה.</div></div>
+    <button class="btn ghost" id="btn-archive-back">חזרה</button>
+  </header>
+  <div id="archive-list"></div>
 </div>
 
 <div id="screen-trash" class="wrap hidden">
@@ -194,7 +207,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid4 = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
 function show(id) {
-  for (const s of ["screen-loading", "screen-signin", "screen-denied", "screen-main", "screen-trash"]) $(s).classList.toggle("hidden", s !== id);
+  for (const s of ["screen-loading", "screen-signin", "screen-denied", "screen-main", "screen-trash", "screen-archive"]) $(s).classList.toggle("hidden", s !== id);
 }
 function toast(msg) {
   const t = $("toast"); t.textContent = msg; t.classList.remove("hidden");
@@ -332,7 +345,7 @@ function startData() {
   $("me-name").textContent = (me.displayName ? me.displayName + " · " : "") + email;
   unsub.push(onSnapshot(query(collection(db, "memos"), where("members", "array-contains", email)), (snap) => {
     memos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    loadNames(); render(); renderTrash(); scheduleWebReminders();
+    loadNames(); render(); renderTrash(); renderArchive(); scheduleWebReminders();
   }));
   unsub.push(onSnapshot(doc(db, "users", me.uid), (d) => { settings = d.exists() ? d.data() : {}; render(); }));
   unsub.push(onSnapshot(collection(db, "allowed"), (snap) => {
@@ -361,6 +374,9 @@ $("btn-me").onclick = (e) => { e.stopPropagation(); $("me-menu").classList.toggl
 document.addEventListener("click", () => $("me-menu").classList.add("hidden"));
 $("btn-new-note").onclick = () => openEditor({ type: "note" });
 $("btn-new-list").onclick = () => openEditor({ type: "list", items: [{ id: uid4(), text: "", done: false }] });
+$("btn-new-task").onclick = () => openEditor({ type: "task" });
+$("btn-view-archive").onclick = () => { renderArchive(); show("screen-archive"); };
+$("btn-archive-back").onclick = () => show("screen-main");
 $("btn-view-trash").onclick = () => { renderTrash(); show("screen-trash"); };
 $("btn-trash-back").onclick = () => show("screen-main");
 $("btn-bell").onclick = async () => {
@@ -385,7 +401,7 @@ function togglePin(m) {
 function render() {
   if (!me) return;
   const q = $("q").value.trim().toLowerCase();
-  const active = memos.filter(m => !m.deletedAt);
+  const active = memos.filter(m => !m.deletedAt && !m.archivedAt);
   const shown = !q ? active : active.filter(m =>
     (m.title || "").toLowerCase().includes(q) || (m.text || "").toLowerCase().includes(q) ||
     (m.items || []).some(i => (i.text || "").toLowerCase().includes(q)));
@@ -404,6 +420,10 @@ function render() {
   list.innerHTML = html;
   list.querySelectorAll("[data-open]").forEach(el => el.onclick = () => openEditor(memos.find(m => m.id === el.dataset.open)));
   list.querySelectorAll("[data-pin]").forEach(el => el.onclick = (e) => { e.stopPropagation(); togglePin(memos.find(m => m.id === el.dataset.pin)); });
+  list.querySelectorAll("[data-done]").forEach(el => el.onclick = (e) => {
+    e.stopPropagation(); el.disabled = true; el.textContent = "✓";
+    complete(memos.find(m => m.id === el.dataset.done));
+  });
   list.querySelectorAll("[data-check]").forEach(el => el.onclick = (e) => {
     e.stopPropagation();
     const [mid, iid] = el.dataset.check.split("|");
@@ -429,16 +449,41 @@ function cardHtml(m, isPinned) {
   const others = (m.members || []).filter(e => e.toLowerCase() !== me.email.toLowerCase());
   const avs = others.length ? `<div class="avs">${others.slice(0, 4).map(e => `<span class="av" style="background:${c.deep}">${esc(initials(names[e.toLowerCase()], e))}</span>`).join("")}</div>` : "";
   return `<div class="card" style="background:${c.tint}" data-open="${m.id}">
-    <div class="band" style="background:${c.deep}"><span class="t">${esc(m.title || "")}</span>
+    <div class="band" style="background:${c.deep}">${m.type === "task" ? `<button class="tick" style="color:#fff" data-done="${m.id}" title="בוצע"></button>` : ""}<span class="t">${esc(m.title || "")}</span>
       <button class="pin ${isPinned ? "" : "off"}" data-pin="${m.id}" title="${isPinned ? "ביטול נעיצה" : "נעיצה למעלה"}" style="color:${isPinned ? "#FFD54F" : "rgba(255,255,255,.35)"}">${PIN_SVG}</button></div>
     <div class="body">${body}${reminderPill(m, c.deep)}${avs}</div></div>`;
 }
 function rowHtml(m, isPinned) {
   const c = col(m.color);
   const label = m.title || (m.type === "list" ? ((m.items || []).find(i => i.text) || {}).text : (m.text || "").split("\n")[0]) || "…";
-  return `<div class="row" style="background:${c.tint}" data-open="${m.id}"><span class="dot" style="background:${c.deep}"></span>
+  const lead = m.type === "task" ? `<button class="tick" style="color:${c.deep}" data-done="${m.id}" title="בוצע"></button>` : `<span class="dot" style="background:${c.deep}"></span>`;
+  return `<div class="row" style="background:${c.tint}" data-open="${m.id}">${lead}
     <span class="t">${esc(label)}</span>${m.reminderAt ? reminderPill(m, c.deep).replace('margin-top:8px', '') : ""}
     <button class="pin ${isPinned ? "" : "off"}" data-pin="${m.id}" style="color:${isPinned ? c.deep : "rgba(0,0,0,.22)"}">${PIN_SVG}</button></div>`;
+}
+
+// ---------- One-time tasks and the archive ----------
+function complete(m) {
+  const pinned = settings.pinned || [];
+  if (m.id && pinned.includes(m.id)) saveSettings({ pinned: pinned.filter(x => x !== m.id) });
+  return saveMemo({ ...m, archivedAt: Date.now(), reminderAt: null, repeat: null });
+}
+function renderArchive() {
+  const a = memos.filter(m => m.archivedAt && !m.deletedAt).sort((x, y) => y.archivedAt - x.archivedAt);
+  $("archive-list").innerHTML = !a.length ? '<div class="empty">עדיין אין משימות שבוצעו</div>' : a.map(m => {
+    const c = col(m.color);
+    const title = m.title || m.text || "…";
+    return `<div class="row" style="background:${c.tint};cursor:default"><span class="dot" style="background:${c.deep}"></span>
+      <span class="t" style="text-decoration:line-through;opacity:.7">${esc(title)}</span><span class="note">בוצע ${friendly(m.archivedAt)}</span>
+      <button class="btn ghost" data-undo="${m.id}">לא בוצע</button><button class="btn danger" data-del="${m.id}">מחיקה</button></div>`;
+  }).join("");
+  $("archive-list").querySelectorAll("[data-undo]").forEach(b => b.onclick = () => updateDoc(doc(db, "memos", b.dataset.undo), { archivedAt: deleteField(), updatedAt: Date.now() }));
+  $("archive-list").querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+    const m = memos.find(x => x.id === b.dataset.del);
+    if (isOwner(m)) updateDoc(doc(db, "memos", m.id), { deletedAt: Date.now(), updatedAt: Date.now() });
+    else { const mine = me.email.toLowerCase();
+      updateDoc(doc(db, "memos", m.id), { members: (m.members || []).filter(x => x.toLowerCase() !== mine), ringFor: (m.ringFor || []).filter(x => x.toLowerCase() !== mine), updatedAt: Date.now() }); }
+  });
 }
 
 // ---------- Trash ----------
@@ -471,7 +516,7 @@ function saveMemo(m) {
     color: m.color || "default", reminderAt: m.reminderAt ?? null,
     repeat: m.reminderAt ? (m.repeat || null) : null, ringFor,
     snoozeMinutes: m.snoozeMinutes || settings.defaultSnooze || 10,
-    createdAt: m.createdAt || now, updatedAt: now, deletedAt: m.deletedAt ?? null,
+    createdAt: m.createdAt || now, updatedAt: now, deletedAt: m.deletedAt ?? null, archivedAt: m.archivedAt ?? null,
   };
   if (canInvite()) for (const e of members) { const l = e.toLowerCase(); if (!isInvited(l)) setDoc(doc(db, "allowed", l), { role: "user", invitedBy: email.toLowerCase(), at: now }).catch(() => {}); }
   const known = new Set((settings.contacts || []).map(x => x.toLowerCase()));
@@ -506,6 +551,7 @@ function drawEditor() {
   ov.innerHTML = `<div class="editor" style="background:${c.tint}">
     <div class="head" style="background:${c.tint}">
       <button class="btn dark" id="e-save" style="background:${c.deep}">✓ שמירה</button>
+      ${m.type === "task" ? '<button class="btn red" id="e-done">✓ בוצע</button>' : ""}
       <button class="btn ghost" id="e-cancel">סגירה בלי לשמור</button>
       <span style="flex:1"></span>
       ${m.id ? (owner ? '<button class="btn danger" id="e-del">מחיקה</button>' : '<button class="btn danger" id="e-leave">עזיבה</button>') : ""}
@@ -576,6 +622,15 @@ function drawEditor() {
     const toSave = { ...m }; delete toSave._ringMe;
     saveMemo(toSave); close();
   };
+  if ($("e-done")) $("e-done").onclick = () => {
+    grab();
+    const blank = !m.title.trim() && !(m.text || "").trim();
+    if (!m.id && blank) return close();
+    const base = (m.ringFor || (isOwner(m) ? [me.email] : [])).filter(x => x.toLowerCase() !== me.email.toLowerCase());
+    m.ringFor = m._ringMe ? [...base, me.email] : base;
+    const toSave = { ...m }; delete toSave._ringMe;
+    complete(toSave); toast("המשימה בוצעה ועברה לארכיון"); close();
+  };
   if ($("e-del")) $("e-del").onclick = () => { updateDoc(doc(db, "memos", m.id), { deletedAt: Date.now(), updatedAt: Date.now() }); toast("הפתק הועבר לסל המחזור"); close(); };
   if ($("e-leave")) $("e-leave").onclick = () => {
     const mine = me.email.toLowerCase();
@@ -644,7 +699,7 @@ function scheduleWebReminders() {
   if (!("Notification" in window) || Notification.permission !== "granted") return;
   const now = Date.now();
   for (const m of memos) {
-    if (m.deletedAt || !m.reminderAt || !ringsForMe(m)) continue;
+    if (m.deletedAt || m.archivedAt || !m.reminderAt || !ringsForMe(m)) continue;
     const wait = m.reminderAt - now;
     if (wait <= 0 || wait > 24 * 3600 * 1000) continue;
     timers.push(setTimeout(() => {

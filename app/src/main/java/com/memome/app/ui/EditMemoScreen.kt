@@ -154,6 +154,7 @@ fun EditMemoScreen(
     onClose: (Memo?, SoundChoice?) -> Unit,
     onDelete: (Memo) -> Unit,
     onLeave: (Memo) -> Unit,
+    onComplete: (Memo) -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val initialSound = remember { Notifications.memoSound(ctx, initial.id) }
@@ -208,7 +209,7 @@ fun EditMemoScreen(
 
     fun indexOfItem(id: String): Int = items.indexOfFirst { it.id == id }
 
-    fun finish() {
+    fun build(): Memo {
         val baseRing = (initial.ringFor ?: if (isOwner) listOf(myEmail) else emptyList())
             .filter { !it.equals(myEmail, ignoreCase = true) }
         val ringFor = if (ringMe) baseRing + myEmail else baseRing
@@ -223,6 +224,21 @@ fun EditMemoScreen(
             members = members.toList(),
             ringFor = ringFor,
         )
+        return result
+    }
+
+    /** A one-time task is done: save it and move it to the archive. */
+    fun completeTask() {
+        val result = build()
+        if (result.id.isBlank() && result.isBlank()) {
+            onClose(null, soundChoice)
+        } else {
+            onComplete(result)
+        }
+    }
+
+    fun finish() {
+        val result = build()
         val unchanged = result.title == initial.title &&
             result.text == initial.text &&
             result.items == initial.items &&
@@ -333,6 +349,14 @@ fun EditMemoScreen(
                         .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
+                    if (initial.isTask) {
+                        BarButton(
+                            label = stringResource(R.string.mark_done),
+                            ink = ink,
+                            onClick = { completeTask() },
+                            icon = { Icon(Icons.Filled.Check, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp)) },
+                        )
+                    }
                     BarButton(
                         label = stringResource(R.string.color),
                         ink = ink,
