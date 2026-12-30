@@ -151,7 +151,7 @@ object AlarmScheduler {
                 if (next != null) {
                     setReminderInCloud(memo.id, next)
                     memo.copy(reminderAt = next)
-                } else if (rule.until != null) {
+                } else if (rule.until != null || rule.count != null) {
                     // The end date has passed: the reminder is over.
                     clearReminderInCloud(memo.id)
                     memo.copy(reminderAt = null)

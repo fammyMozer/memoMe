@@ -248,7 +248,13 @@ function friendly(ms) {
 const jsToIso = (jsDay) => (jsDay === 0 ? 7 : jsDay);
 function nextAfter(rule, after) {
   const t = nextIgnoringEnd(rule, after);
-  return (t != null && rule.until != null && t > rule.until) ? null : t;
+  if (t == null || (rule.until != null && t > rule.until)) return null;
+  if (rule.count) {
+    let last = rule.anchor - 1;
+    for (let i = 0; i < Math.min(rule.count, 999); i++) { last = nextIgnoringEnd(rule, last); if (last == null) return null; }
+    if (t > last) return null;
+  }
+  return t;
 }
 function nextIgnoringEnd(rule, after) {
   const a = new Date(rule.anchor);
@@ -306,6 +312,7 @@ function repeatText(rule) {
   return base + untilText(rule);
 }
 function untilText(rule) {
+  if (rule.count) return ` · ${rule.count} פעמים`;
   if (rule.until == null) return "";
   const d = new Date(rule.until);
   return " · עד " + d.getDate() + "." + (d.getMonth() + 1) + "." + d.getFullYear();
@@ -580,8 +587,9 @@ function drawEditor() {
         <div class="field"><span>חזרה:</span>${[["none", "פעם אחת"], ["daily", "יומי"], ["weekly", "שבועי"], ["monthly", "חודשי"], ["yearly", "שנתי"]].map(([v, l]) => `<button class="chip ${freq === v ? "sel" : ""}" data-freq="${v}">${l}</button>`).join("")}</div>
         <div class="field ${freq === "none" ? "hidden" : ""}" id="e-int-row">כל <input type="number" id="e-int" min="1" max="99" value="${r ? r.interval || 1 : 1}" style="width:70px"></div>
         <div class="field ${freq === "none" ? "hidden" : ""}" id="e-end-row">סיום:
-          <button class="chip ${r && r.until != null ? "" : "sel"}" id="e-noend">ללא סיום</button>
-          <span>עד</span><input type="date" id="e-end" value="${r && r.until != null ? isoDate(new Date(r.until)) : ""}"></div>
+          <button class="chip ${r && (r.until != null || r.count) ? "" : "sel"}" id="e-noend">ללא סיום</button>
+          <span>עד</span><input type="date" id="e-end" value="${r && r.until != null && !r.count ? isoDate(new Date(r.until)) : ""}">
+          <span>או אחרי</span><input type="number" id="e-count" min="1" max="999" placeholder="—" value="${r && r.count ? r.count : ""}" style="width:70px"><span>פעמים</span></div>
         <div class="field ${freq === "weekly" ? "" : "hidden"}" id="e-days">${[7, 1, 2, 3, 4, 5, 6].map(d => `<button class="chip ${days.includes(d) ? "sel" : ""}" data-day="${d}">${DAY_NAMES[d % 7]}</button>`).join("")}</div>
         ${m.reminderAt ? `<div class="note">הצלצול הבא: ${friendly(m.reminderAt)}${r ? " · " + repeatText(r) : ""}</div>` : ""}
         <div class="field"><label><input type="checkbox" id="e-ringme" ${m._ringMe ? "checked" : ""}> תזכיר גם לי (בטלפון)</label>
@@ -618,8 +626,9 @@ function drawEditor() {
     if (f === "none") { m.reminderAt = anchor; m.repeat = null; return; }
     const d = [...ov.querySelectorAll("[data-day].sel")].map(x => +x.dataset.day);
     const rule = { freq: f, interval: Math.max(1, +$("e-int").value || 1), days: f === "weekly" ? d.sort() : [], anchor };
-    const endV = $("e-end").value;
-    if (endV) {
+    const endV = $("e-end").value, cnt = parseInt($("e-count").value, 10);
+    if (cnt > 0) rule.count = Math.min(cnt, 999);
+    else if (endV) {
       const [y, mo, dd] = endV.split("-").map(Number);
       let until = new Date(y, mo - 1, dd + 1).getTime() - 1;
       if (until < anchor) until = new Date(new Date(anchor).getFullYear(), new Date(anchor).getMonth(), new Date(anchor).getDate() + 1).getTime() - 1;
@@ -672,8 +681,9 @@ function drawEditor() {
   ov.querySelectorAll("[data-day]").forEach(b => b.onclick = () => {
     b.classList.toggle("sel"); if (!ov.querySelector("[data-day].sel")) b.classList.add("sel");
   });
-  $("e-noend").onclick = () => { $("e-end").value = ""; $("e-noend").classList.add("sel"); };
-  $("e-end").onchange = () => $("e-noend").classList.toggle("sel", !$("e-end").value);
+  $("e-noend").onclick = () => { $("e-end").value = ""; $("e-count").value = ""; $("e-noend").classList.add("sel"); };
+  $("e-end").onchange = () => { if ($("e-end").value) $("e-count").value = ""; $("e-noend").classList.toggle("sel", !$("e-end").value && !$("e-count").value); };
+  $("e-count").oninput = () => { if ($("e-count").value) $("e-end").value = ""; $("e-noend").classList.toggle("sel", !$("e-end").value && !$("e-count").value); };
   if ($("e-clear")) $("e-clear").onclick = () => { $("e-when").value = ""; redraw(); };
   if (m.type === "list") {
     ov.querySelectorAll('#e-items input[type=checkbox]').forEach(el => el.onchange = () => { grab(); m.items[+el.dataset.k].done = el.checked; drawEditor(); });

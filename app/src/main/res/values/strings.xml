@@ -204,4 +204,7 @@
     <string name="no_end">Never</string>
     <string name="pick_end_date">On a date…</string>
     <string name="until_short">until %1$s</string>
+    <string name="after_times">After…</string>
+    <string name="times_unit">times</string>
+    <string name="times_short">%1$d times</string>
 </resources>

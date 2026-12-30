@@ -103,6 +103,7 @@ fun ReminderDialog(
     var interval by remember { mutableStateOf(initialRepeat?.interval ?: 1) }
     var days by remember { mutableStateOf(initialRepeat?.weekDays() ?: setOf(start.dayOfWeek.value)) }
     var endDate by remember { mutableStateOf(initialRepeat?.endDate()) }
+    var endCount by remember { mutableStateOf(initialRepeat?.count) }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -122,7 +123,8 @@ fun ReminderDialog(
             interval = interval,
             days = if (freq == RepeatRule.WEEKLY) days.sorted() else emptyList(),
             anchor = anchorMillis(),
-            until = untilMillis(),
+            until = if (endCount == null) untilMillis() else null,
+            count = endCount,
         )
     }
 
@@ -334,24 +336,57 @@ fun ReminderDialog(
                             Text(stringResource(R.string.end_label), fontSize = 16.sp)
                             Pill(
                                 text = stringResource(R.string.no_end),
-                                selected = endDate == null,
-                                onClick = { endDate = null },
+                                selected = endDate == null && endCount == null,
+                                onClick = {
+                                    endDate = null
+                                    endCount = null
+                                },
                             )
                             val end = endDate
                             Pill(
-                                text = if (end != null) {
+                                text = if (end != null && endCount == null) {
                                     stringResource(R.string.until_short, end.format(DateTimeFormatter.ofPattern("d.M.yyyy")))
                                 } else {
                                     stringResource(R.string.pick_end_date)
                                 },
-                                selected = end != null,
+                                selected = end != null && endCount == null,
                                 onClick = {
                                     val suggest = end ?: date.plusMonths(3)
                                     pickDate(ctx, suggest) { picked ->
                                         endDate = if (picked.isBefore(date)) date else picked
+                                        endCount = null
                                     }
                                 },
                             )
+                            Pill(
+                                text = stringResource(R.string.after_times),
+                                selected = endCount != null,
+                                onClick = { if (endCount == null) endCount = 7 },
+                            )
+                        }
+                        val times = endCount
+                        if (times != null) {
+                            Spacer(Modifier.height(10.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(MaterialTheme.colorScheme.surfaceContainerLowest),
+                                ) {
+                                    StepButton("−") { if (times > 1) endCount = times - 1 }
+                                    Text(
+                                        times.toString(),
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.width(36.dp),
+                                    )
+                                    StepButton("+") { if (times < 999) endCount = times + 1 }
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.times_unit), fontSize = 16.sp)
+                            }
                         }
 
                         val preview = buildRule()

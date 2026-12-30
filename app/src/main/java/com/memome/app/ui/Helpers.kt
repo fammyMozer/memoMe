@@ -92,6 +92,8 @@ fun repeatSummary(rule: RepeatRule): String {
 
 @Composable
 private fun untilText(rule: RepeatRule): String {
+    val times = rule.count
+    if (times != null) return " · " + stringResource(R.string.times_short, times)
     val end = rule.endDate() ?: return ""
     return " · " + stringResource(R.string.until_short, end.format(DateTimeFormatter.ofPattern("d.M.yyyy")))
 }

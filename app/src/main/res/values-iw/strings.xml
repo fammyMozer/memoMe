@@ -203,4 +203,7 @@
     <string name="no_end">ללא סיום</string>
     <string name="pick_end_date">בתאריך…</string>
     <string name="until_short">עד %1$s</string>
+    <string name="after_times">אחרי…</string>
+    <string name="times_unit">פעמים</string>
+    <string name="times_short">%1$d פעמים</string>
 </resources>

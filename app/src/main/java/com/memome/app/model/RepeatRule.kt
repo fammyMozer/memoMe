@@ -16,6 +16,7 @@ import java.time.temporal.TemporalAdjusters
  * [interval] is "every N" days / weeks / months / years.
  * [days] is used for weekly rules: DayOfWeek values, Monday = 1 ... Sunday = 7.
  * [until] is the last moment the reminder may ring (end of the chosen end date), or null for no end.
+ * [count] ends the reminder after that many times, or null for no limit.
  */
 data class RepeatRule(
     val freq: String,
@@ -23,6 +24,7 @@ data class RepeatRule(
     val days: List<Int> = emptyList(),
     val anchor: Long,
     val until: Long? = null,
+    val count: Int? = null,
 ) {
     private fun zone(): ZoneId = ZoneId.systemDefault()
 
@@ -39,7 +41,20 @@ data class RepeatRule(
     fun nextAfter(after: Long): Long? {
         val t = nextIgnoringEnd(after) ?: return null
         val end = until
-        return if (end != null && t > end) null else t
+        if (end != null && t > end) return null
+        val last = lastByCount()
+        if (last != null && t > last) return null
+        return t
+    }
+
+    /** The time of the last ring when the reminder ends after [count] times. */
+    fun lastByCount(): Long? {
+        val n = count ?: return null
+        var t = anchor - 1
+        repeat(n.coerceIn(1, 999)) {
+            t = nextIgnoringEnd(t) ?: return null
+        }
+        return t
     }
 
     private fun nextIgnoringEnd(after: Long): Long? {
@@ -107,6 +122,8 @@ data class RepeatRule(
         )
         val end = until
         if (end != null) m["until"] = end
+        val c = count
+        if (c != null) m["count"] = c
         return m
     }
 
@@ -118,6 +135,8 @@ data class RepeatRule(
         o.put("anchor", anchor)
         val end = until
         if (end != null) o.put("until", end)
+        val c = count
+        if (c != null) o.put("count", c)
         return o
     }
 
@@ -134,7 +153,8 @@ data class RepeatRule(
             val interval = ((m["interval"] as? Number)?.toInt() ?: 1).coerceAtLeast(1)
             val days = (m["days"] as? List<*>)?.mapNotNull { (it as? Number)?.toInt() } ?: emptyList()
             val until = (m["until"] as? Number)?.toLong()
-            return RepeatRule(freq, interval, days, anchor, until)
+            val count = (m["count"] as? Number)?.toInt()?.takeIf { it > 0 }
+            return RepeatRule(freq, interval, days, anchor, until, count)
         }
 
         fun fromJson(o: JSONObject?): RepeatRule? {
@@ -151,6 +171,7 @@ data class RepeatRule(
                     days = days,
                     anchor = o.getLong("anchor"),
                     until = if (o.has("until")) o.getLong("until") else null,
+                    count = if (o.has("count")) o.getInt("count").takeIf { it > 0 } else null,
                 )
             } catch (e: Exception) {
                 null
