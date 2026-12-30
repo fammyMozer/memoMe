@@ -228,6 +228,7 @@ function initials(name, email) {
   return (r || "?").toUpperCase();
 }
 const pad = (n) => String(n).padStart(2, "0");
+const isoDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const DAY_NAMES = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"]; // Sunday first
 function friendly(ms) {
   const d = new Date(ms), now = new Date();
@@ -246,6 +247,10 @@ function friendly(ms) {
 // days use Monday=1 ... Sunday=7 (like Java DayOfWeek)
 const jsToIso = (jsDay) => (jsDay === 0 ? 7 : jsDay);
 function nextAfter(rule, after) {
+  const t = nextIgnoringEnd(rule, after);
+  return (t != null && rule.until != null && t > rule.until) ? null : t;
+}
+function nextIgnoringEnd(rule, after) {
   const a = new Date(rule.anchor);
   const h = a.getHours(), m = a.getMinutes();
   const n = Math.max(1, rule.interval || 1);
@@ -296,9 +301,14 @@ function repeatText(rule) {
   if (rule.freq === "weekly") {
     const days = (rule.days && rule.days.length) ? rule.days : [jsToIso(new Date(rule.anchor).getDay())];
     const order = [7, 1, 2, 3, 4, 5, 6];
-    return base + " · " + order.filter(d => days.includes(d)).map(d => DAY_NAMES[d % 7]).join(", ");
+    return base + " · " + order.filter(d => days.includes(d)).map(d => DAY_NAMES[d % 7]).join(", ") + untilText(rule);
   }
-  return base;
+  return base + untilText(rule);
+}
+function untilText(rule) {
+  if (rule.until == null) return "";
+  const d = new Date(rule.until);
+  return " · עד " + d.getDate() + "." + (d.getMonth() + 1) + "." + d.getFullYear();
 }
 
 // ---------- State ----------
@@ -569,6 +579,9 @@ function drawEditor() {
         <div class="field"><input type="datetime-local" id="e-when" value="${dtVal}">${m.reminderAt ? '<button class="btn ghost" id="e-clear">הסרת התזכורת</button>' : ""}</div>
         <div class="field"><span>חזרה:</span>${[["none", "פעם אחת"], ["daily", "יומי"], ["weekly", "שבועי"], ["monthly", "חודשי"], ["yearly", "שנתי"]].map(([v, l]) => `<button class="chip ${freq === v ? "sel" : ""}" data-freq="${v}">${l}</button>`).join("")}</div>
         <div class="field ${freq === "none" ? "hidden" : ""}" id="e-int-row">כל <input type="number" id="e-int" min="1" max="99" value="${r ? r.interval || 1 : 1}" style="width:70px"></div>
+        <div class="field ${freq === "none" ? "hidden" : ""}" id="e-end-row">סיום:
+          <button class="chip ${r && r.until != null ? "" : "sel"}" id="e-noend">ללא סיום</button>
+          <span>עד</span><input type="date" id="e-end" value="${r && r.until != null ? isoDate(new Date(r.until)) : ""}"></div>
         <div class="field ${freq === "weekly" ? "" : "hidden"}" id="e-days">${[7, 1, 2, 3, 4, 5, 6].map(d => `<button class="chip ${days.includes(d) ? "sel" : ""}" data-day="${d}">${DAY_NAMES[d % 7]}</button>`).join("")}</div>
         ${m.reminderAt ? `<div class="note">הצלצול הבא: ${friendly(m.reminderAt)}${r ? " · " + repeatText(r) : ""}</div>` : ""}
         <div class="field"><label><input type="checkbox" id="e-ringme" ${m._ringMe ? "checked" : ""}> תזכיר גם לי (בטלפון)</label>
@@ -605,6 +618,13 @@ function drawEditor() {
     if (f === "none") { m.reminderAt = anchor; m.repeat = null; return; }
     const d = [...ov.querySelectorAll("[data-day].sel")].map(x => +x.dataset.day);
     const rule = { freq: f, interval: Math.max(1, +$("e-int").value || 1), days: f === "weekly" ? d.sort() : [], anchor };
+    const endV = $("e-end").value;
+    if (endV) {
+      const [y, mo, dd] = endV.split("-").map(Number);
+      let until = new Date(y, mo - 1, dd + 1).getTime() - 1;
+      if (until < anchor) until = new Date(new Date(anchor).getFullYear(), new Date(anchor).getMonth(), new Date(anchor).getDate() + 1).getTime() - 1;
+      rule.until = until;
+    }
     m.repeat = rule;
     m.reminderAt = nextAfter(rule, Math.max(Date.now(), anchor - 1)) || anchor;
   };
@@ -643,6 +663,7 @@ function drawEditor() {
   ov.querySelectorAll("[data-freq]").forEach(b => b.onclick = () => {
     ov.querySelectorAll("[data-freq]").forEach(x => x.classList.toggle("sel", x === b));
     $("e-int-row").classList.toggle("hidden", b.dataset.freq === "none");
+    $("e-end-row").classList.toggle("hidden", b.dataset.freq === "none");
     $("e-days").classList.toggle("hidden", b.dataset.freq !== "weekly");
     if (b.dataset.freq === "weekly" && !ov.querySelector("[data-day].sel") && $("e-when").value) {
       const d = jsToIso(new Date($("e-when").value).getDay()); ov.querySelector(`[data-day="${d}"]`).classList.add("sel");
@@ -651,6 +672,8 @@ function drawEditor() {
   ov.querySelectorAll("[data-day]").forEach(b => b.onclick = () => {
     b.classList.toggle("sel"); if (!ov.querySelector("[data-day].sel")) b.classList.add("sel");
   });
+  $("e-noend").onclick = () => { $("e-end").value = ""; $("e-noend").classList.add("sel"); };
+  $("e-end").onchange = () => $("e-noend").classList.toggle("sel", !$("e-end").value);
   if ($("e-clear")) $("e-clear").onclick = () => { $("e-when").value = ""; redraw(); };
   if (m.type === "list") {
     ov.querySelectorAll('#e-items input[type=checkbox]').forEach(el => el.onchange = () => { grab(); m.items[+el.dataset.k].done = el.checked; drawEditor(); });

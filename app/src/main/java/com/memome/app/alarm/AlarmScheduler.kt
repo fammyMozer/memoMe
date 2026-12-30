@@ -116,6 +116,15 @@ object AlarmScheduler {
         }
     }
 
+    private fun clearReminderInCloud(memoId: String) {
+        try {
+            FirebaseFirestore.getInstance().collection("memos").document(memoId)
+                .update("reminderAt", FieldValue.delete())
+        } catch (e: Exception) {
+            // Not signed in or offline.
+        }
+    }
+
     private fun setReminderInCloud(memoId: String, at: Long) {
         try {
             FirebaseFirestore.getInstance().collection("memos").document(memoId)
@@ -142,6 +151,10 @@ object AlarmScheduler {
                 if (next != null) {
                     setReminderInCloud(memo.id, next)
                     memo.copy(reminderAt = next)
+                } else if (rule.until != null) {
+                    // The end date has passed: the reminder is over.
+                    clearReminderInCloud(memo.id)
+                    memo.copy(reminderAt = null)
                 } else {
                     memo
                 }

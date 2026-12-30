@@ -200,4 +200,8 @@
     <string name="archive_empty">No finished tasks yet</string>
     <string name="done_on">Done %1$s</string>
     <string name="not_done">Not done</string>
+    <string name="end_label">Ends:</string>
+    <string name="no_end">Never</string>
+    <string name="pick_end_date">On a date…</string>
+    <string name="until_short">until %1$s</string>
 </resources>

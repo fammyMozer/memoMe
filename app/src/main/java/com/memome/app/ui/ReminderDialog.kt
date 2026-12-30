@@ -102,13 +102,17 @@ fun ReminderDialog(
     var freq by remember { mutableStateOf(initialRepeat?.freq ?: FREQ_NONE) }
     var interval by remember { mutableStateOf(initialRepeat?.interval ?: 1) }
     var days by remember { mutableStateOf(initialRepeat?.weekDays() ?: setOf(start.dayOfWeek.value)) }
+    var endDate by remember { mutableStateOf(initialRepeat?.endDate()) }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    // Weekly reminders start this week; the chosen weekdays decide when they ring.
-    fun anchorMillis(): Long {
-        val day = if (freq == RepeatRule.WEEKLY) today else date
-        return day.atTime(LocalTime.of(hour, minute)).atZone(zone).toInstant().toEpochMilli()
+    fun anchorMillis(): Long =
+        date.atTime(LocalTime.of(hour, minute)).atZone(zone).toInstant().toEpochMilli()
+
+    /** The last moment of the end date. */
+    fun untilMillis(): Long? = endDate?.let {
+        val end = if (it.isBefore(date)) date else it
+        end.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
     }
 
     fun buildRule(): RepeatRule? {
@@ -118,6 +122,7 @@ fun ReminderDialog(
             interval = interval,
             days = if (freq == RepeatRule.WEEKLY) days.sorted() else emptyList(),
             anchor = anchorMillis(),
+            until = untilMillis(),
         )
     }
 
@@ -126,6 +131,8 @@ fun ReminderDialog(
             days = setOf(picked.dayOfWeek.value)
         }
         date = picked
+        val end = endDate
+        if (end != null && end.isBefore(picked)) endDate = picked
     }
 
     ModalBottomSheet(
@@ -174,8 +181,8 @@ fun ReminderDialog(
                 }
             }
 
-            // Date (not needed for weekly: the weekdays decide)
-            if (freq != RepeatRule.WEEKLY) {
+            // Date (for repeating reminders: the start date)
+            run {
             Spacer(Modifier.height(18.dp))
             SectionLabel(stringResource(if (freq == FREQ_NONE) R.string.date_label else R.string.start_date_label))
             Row(
@@ -317,15 +324,42 @@ fun ReminderDialog(
                             }
                         }
 
+                        // End date
+                        Spacer(Modifier.height(14.dp))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        ) {
+                            Text(stringResource(R.string.end_label), fontSize = 16.sp)
+                            Pill(
+                                text = stringResource(R.string.no_end),
+                                selected = endDate == null,
+                                onClick = { endDate = null },
+                            )
+                            val end = endDate
+                            Pill(
+                                text = if (end != null) {
+                                    stringResource(R.string.until_short, end.format(DateTimeFormatter.ofPattern("d.M.yyyy")))
+                                } else {
+                                    stringResource(R.string.pick_end_date)
+                                },
+                                selected = end != null,
+                                onClick = {
+                                    val suggest = end ?: date.plusMonths(3)
+                                    pickDate(ctx, suggest) { picked ->
+                                        endDate = if (picked.isBefore(date)) date else picked
+                                    }
+                                },
+                            )
+                        }
+
                         val preview = buildRule()
                         if (preview != null) {
                             Spacer(Modifier.height(12.dp))
                             Text(
-                                if (freq == RepeatRule.WEEKLY) {
-                                    repeatSummary(preview)
-                                } else {
-                                    repeatSummary(preview) + " · " + stringResource(R.string.starting_short, friendlyDay(date))
-                                },
+                                repeatSummary(preview) + " · " +
+                                    stringResource(R.string.starting_short, date.format(DateTimeFormatter.ofPattern("d.M.yyyy"))),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 14.sp,
                             )

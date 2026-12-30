@@ -15,12 +15,14 @@ import java.time.temporal.TemporalAdjusters
  * [anchor] is the first occurrence (start date + time of day).
  * [interval] is "every N" days / weeks / months / years.
  * [days] is used for weekly rules: DayOfWeek values, Monday = 1 ... Sunday = 7.
+ * [until] is the last moment the reminder may ring (end of the chosen end date), or null for no end.
  */
 data class RepeatRule(
     val freq: String,
     val interval: Int = 1,
     val days: List<Int> = emptyList(),
     val anchor: Long,
+    val until: Long? = null,
 ) {
     private fun zone(): ZoneId = ZoneId.systemDefault()
 
@@ -30,8 +32,17 @@ data class RepeatRule(
     fun weekDays(): Set<Int> =
         if (days.isEmpty()) setOf(startDate().dayOfWeek.value) else days.toSet()
 
-    /** The first occurrence strictly after [after], or null if none can be found. */
+    /** The end date, or null when the reminder repeats with no end. */
+    fun endDate(): LocalDate? = until?.let { Instant.ofEpochMilli(it).atZone(zone()).toLocalDate() }
+
+    /** The first occurrence strictly after [after], or null when there is none (or the end date has passed). */
     fun nextAfter(after: Long): Long? {
+        val t = nextIgnoringEnd(after) ?: return null
+        val end = until
+        return if (end != null && t > end) null else t
+    }
+
+    private fun nextIgnoringEnd(after: Long): Long? {
         val zone = zone()
         val start = Instant.ofEpochMilli(anchor).atZone(zone).toLocalDateTime()
         val time = start.toLocalTime()
@@ -87,12 +98,17 @@ data class RepeatRule(
         return null
     }
 
-    fun toMap(): Map<String, Any> = mapOf(
-        "freq" to freq,
-        "interval" to interval,
-        "days" to days,
-        "anchor" to anchor,
-    )
+    fun toMap(): Map<String, Any> {
+        val m = mutableMapOf<String, Any>(
+            "freq" to freq,
+            "interval" to interval,
+            "days" to days,
+            "anchor" to anchor,
+        )
+        val end = until
+        if (end != null) m["until"] = end
+        return m
+    }
 
     fun toJson(): JSONObject {
         val o = JSONObject()
@@ -100,6 +116,8 @@ data class RepeatRule(
         o.put("interval", interval)
         o.put("days", JSONArray(days))
         o.put("anchor", anchor)
+        val end = until
+        if (end != null) o.put("until", end)
         return o
     }
 
@@ -115,7 +133,8 @@ data class RepeatRule(
             val anchor = (m["anchor"] as? Number)?.toLong() ?: return null
             val interval = ((m["interval"] as? Number)?.toInt() ?: 1).coerceAtLeast(1)
             val days = (m["days"] as? List<*>)?.mapNotNull { (it as? Number)?.toInt() } ?: emptyList()
-            return RepeatRule(freq, interval, days, anchor)
+            val until = (m["until"] as? Number)?.toLong()
+            return RepeatRule(freq, interval, days, anchor, until)
         }
 
         fun fromJson(o: JSONObject?): RepeatRule? {
@@ -131,6 +150,7 @@ data class RepeatRule(
                     interval = o.optInt("interval", 1).coerceAtLeast(1),
                     days = days,
                     anchor = o.getLong("anchor"),
+                    until = if (o.has("until")) o.getLong("until") else null,
                 )
             } catch (e: Exception) {
                 null

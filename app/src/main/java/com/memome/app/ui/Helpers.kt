@@ -85,9 +85,15 @@ fun repeatSummary(rule: RepeatRule): String {
     if (rule.freq == RepeatRule.WEEKLY) {
         val wanted = rule.weekDays()
         val names = WEEK_ORDER.filter { it.value in wanted }.joinToString(", ") { dayName(it, short = false) }
-        return "$base · $names"
+        return "$base · $names" + untilText(rule)
     }
-    return base
+    return base + untilText(rule)
+}
+
+@Composable
+private fun untilText(rule: RepeatRule): String {
+    val end = rule.endDate() ?: return ""
+    return " · " + stringResource(R.string.until_short, end.format(DateTimeFormatter.ofPattern("d.M.yyyy")))
 }
 
 /** "Today 08:00", "Tomorrow 08:00", "Thursday 08:00" or "29.11 08:00". Always 24-hour. */

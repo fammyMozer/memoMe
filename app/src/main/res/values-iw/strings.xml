@@ -199,4 +199,8 @@
     <string name="archive_empty">עדיין אין משימות שבוצעו</string>
     <string name="done_on">בוצע %1$s</string>
     <string name="not_done">לא בוצע</string>
+    <string name="end_label">סיום:</string>
+    <string name="no_end">ללא סיום</string>
+    <string name="pick_end_date">בתאריך…</string>
+    <string name="until_short">עד %1$s</string>
 </resources>
