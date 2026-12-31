@@ -34,8 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 
-private val ITEM_HEIGHT = 46.dp
-private const val VISIBLE_ITEMS = 5
+private val ITEM_HEIGHT = 38.dp
+private const val VISIBLE_ITEMS = 3
 private const val LOOPS = 1000
 
 /**
@@ -108,7 +108,7 @@ fun WheelPicker(
                 ) {
                     Text(
                         text = label(index % count),
-                        fontSize = if (selected) 30.sp else 20.sp,
+                        fontSize = if (selected) 26.sp else 18.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                         color = if (selected) {
                             MaterialTheme.colorScheme.onPrimaryContainer

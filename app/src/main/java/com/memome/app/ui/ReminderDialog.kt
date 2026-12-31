@@ -71,7 +71,7 @@ fun Pill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
             .background(bg)
             .border(1.dp, if (selected) Color.Transparent else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))
             .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, color = fg, fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
@@ -162,11 +162,11 @@ fun ReminderDialog(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(4.dp))
 
             TimeWheels(hour = hour, minute = minute, onHour = { hour = it }, onMinute = { minute = it })
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -185,7 +185,7 @@ fun ReminderDialog(
 
             // Date (for repeating reminders: the start date)
             run {
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(10.dp))
             SectionLabel(stringResource(if (freq == FREQ_NONE) R.string.date_label else R.string.start_date_label))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -208,7 +208,7 @@ fun ReminderDialog(
                         .background(if (outside) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLowest)
                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))
                         .clickable { pickDate(ctx, date) { changeDate(it) } }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
@@ -231,13 +231,13 @@ fun ReminderDialog(
 
             // Repeat
             if (allowRepeat) {
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(10.dp))
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(22.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .padding(14.dp),
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -269,7 +269,7 @@ fun ReminderDialog(
                     }
 
                     if (freq != FREQ_NONE) {
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(8.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.every_label), fontSize = 16.sp)
                             Spacer(Modifier.width(8.dp))
@@ -294,7 +294,7 @@ fun ReminderDialog(
                         }
 
                         if (freq == RepeatRule.WEEKLY) {
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(8.dp))
                             Row(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 modifier = Modifier.fillMaxWidth(),
@@ -304,7 +304,7 @@ fun ReminderDialog(
                                     Box(
                                         contentAlignment = Alignment.Center,
                                         modifier = Modifier
-                                            .size(38.dp)
+                                            .size(34.dp)
                                             .clip(CircleShape)
                                             .background(
                                                 if (selected) MaterialTheme.colorScheme.primary
@@ -327,7 +327,7 @@ fun ReminderDialog(
                         }
 
                         // End date
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(8.dp))
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -403,7 +403,7 @@ fun ReminderDialog(
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(12.dp))
             Button(
                 onClick = {
                     val anchor = anchorMillis()
@@ -418,7 +418,7 @@ fun ReminderDialog(
                 shape = RoundedCornerShape(20.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
+                    .height(48.dp),
             ) {
                 Text(stringResource(R.string.save), fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
@@ -447,7 +447,7 @@ private fun StepButton(symbol: String, onClick: () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(36.dp)
+            .size(32.dp)
             .clip(CircleShape)
             .clickable { onClick() },
     ) {
